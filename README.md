@@ -1,5 +1,41 @@
 # pg_uri_rs
 
+This PostgreSQL extension provides an `uri` data type. Advantages over using
+plain `text` for storing URIs include:
+* URI syntax checking
+* functions for extracting URI components
+* human-friendly sorting
+
+## Port of original `pguri` extension
+
+`pg_uri_rs` extension is a port of [pguri](https://github.com/petere/pguri),
+originally created by [Peter Eisentraut](https://peter.eisentraut.org/). The
+objective is to keep the API compatibility with pguri and to extend it with
+additional feature(s).
+
+## Why not pguri?
+
+Original [pguri](https://github.com/petere/pguri) depends on
+[uriparser](https://uriparser.github.io/) library, which needs to be
+separately installed (and upgraded) on the operating system.
+
+`uriparser` seems to have on-going security and maintenance issues. Check
+[uriparser
+changelog](https://github.com/uriparser/uriparser/blob/uriparser-1.0.3/ChangeLog)
+and [uriparser known, non-public security
+issues](https://github.com/uriparser/uriparser/issues/348) for more details,
+like:
+> uriparser has UNFIXED BUGS and UNFIXED SECURITY ISSUES!
+
+> I do not have much time, if any, to give to uriparser these days. If you want
+> to sponsor me working near-fulltime on uriparser maintenance starting
+> February 2027, please reach out. Thank you!
+
+By creating `pg_uri_rs` in rust we get couple benefits over original `pguri` like:
+* no additional operating system dependencies
+* memory safety from rustc
+* hooking into [crates.io ecosystem](https://crates.io/crates/url)
+
 ## Why Apache-2.0 license?
 
 Because of requirements specified in
