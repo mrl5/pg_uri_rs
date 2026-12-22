@@ -34,7 +34,9 @@ like:
 By creating `pg_uri_rs` in rust we get couple benefits over original `pguri` like:
 * no additional operating system dependencies
 * memory safety from rustc
-* hooking into [crates.io ecosystem](https://crates.io/crates/url)
+* by hooking into crates.io ecosystem we can easily extend features beyond
+  original `pguri` ones  -- e.g. separate `url` type for [WHATWG URL
+  standard](https://url.spec.whatwg.org/)
 
 ## Why Apache-2.0 license?
 
@@ -48,4 +50,4 @@ Because of requirements specified in
 > A third-party component under a non-Apache 2.0 license is deemed
 > automatically approved by the Governing Board for inclusion in a CNCF
 > codebase as an exception to the CNCF Intellectual Property Policy, if all of
-> the following apply: (...) 
+> the following apply: (...)

@@ -1,0 +1,13 @@
+{
+  "runArgs": ["--name", "pg_uri_rs"],
+  "dockerFile": "../containers/dev.Containerfile",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "editorconfig.editorconfig",
+        "rust-lang.rust-analyzer"
+      ]
+    }
+  },
+  "remoteUser": "dev"
+}
