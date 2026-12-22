@@ -1,5 +1,11 @@
 FROM docker.io/library/rust:trixie
 
+# https://github.com/pgcentralfoundation/pgrx#system-requirements
+RUN apt-get update && apt-get install -y \
+    git \
+    clang llvm libclang-dev \
+    build-essential libreadline-dev zlib1g-dev flex bison libxml2-dev libxslt-dev libssl-dev libxml2-utils xsltproc ccache pkg-config libicu-dev
+
 # Setup dev user
 ARG USERNAME=dev
 ARG USER_UID=10001

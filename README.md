@@ -51,3 +51,27 @@ Because of requirements specified in
 > automatically approved by the Governing Board for inclusion in a CNCF
 > codebase as an exception to the CNCF Intellectual Property Policy, if all of
 > the following apply: (...)
+
+## Supported PostgreSQL versions
+
+As per https://cloudnative-pg.io/docs/1.31/imagevolume_extensions
+> PostgreSQL 18 or later: Required for `extension_control_path` support.
+
+Officially supported versions are:
+* 18
+* 19
+
+But you can try to build the extension for older versions as well by changing
+`Cargo.toml` like this:
+```diff
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -8,6 +8,7 @@ crate-type = ["cdylib"]
+
+ [features]
+ default = ["pg19"]
++pg17 = ["pgrx/pg17", "pgrx-tests/pg17" ]
+ pg18 = ["pgrx/pg18", "pgrx-tests/pg18" ]
+ pg19 = ["pgrx/pg19", "pgrx-tests/pg19" ]
+ pg_test = []
+```
