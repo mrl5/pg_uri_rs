@@ -16,7 +16,21 @@ macro_rules! error_code {
     }};
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PostgresType)]
+#[derive(
+    Debug,
+    Clone,
+    Serialize,
+    Deserialize,
+    PostgresType,
+    PartialEq,
+    Eq,
+    PostgresEq,
+    Hash,
+    PostgresHash,
+    PartialOrd,
+    Ord,
+    PostgresOrd,
+)]
 #[inoutfuncs]
 struct Uri {
     value: String,
