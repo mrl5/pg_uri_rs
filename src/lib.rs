@@ -66,8 +66,13 @@ impl InOutFuncs for Uri {
 
 #[pg_extern]
 fn uri_host(uri: Uri) -> String {
-    let parsed = fluent_uri::Uri::parse(uri.value.as_str())
-        .unwrap_or_else(|_| error!("invalid URI stored in database"));
+    let parsed = fluent_uri::UriRef::parse(uri.value.as_str()).unwrap_or_else(|e| {
+        error_code!(
+            PgSqlErrorCode::ERRCODE_DATATYPE_MISMATCH,
+            format!(r###"invalid URI: "{}""###, uri.value),
+            e.to_string()
+        )
+    });
 
     parsed
         .authority()
