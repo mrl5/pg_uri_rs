@@ -13,6 +13,63 @@ originally created by [Peter Eisentraut](https://peter.eisentraut.org/). The
 objective is to keep the API compatibility with pguri and to extend it with
 additional feature(s).
 
+### Known regressions
+Regressions are documented in commit 56963b67, most notable are:
+* different error messages
+```diff
+-- error cases
+ SELECT uri 'http://host:port/';
+-ERROR:  invalid input syntax for type uri at or near "/"
+-LINE 1: SELECT uri 'http://host:port/';
+-                   ^
++ERROR:  invalid URI: http://host:port/ at character 12
+```
+
+* `uri_path_array` unification for empty path -- original `pguri` handles it
+  differently depending if host is present or not (`http://foo.com` vs
+  `http://foo.com/` vs `/`)
+```diff
+ uri_host_inet  | _null_
+ uri_port       | _null_
+ uri_path       | /
+-uri_path_array | {""}
++uri_path_array | {}
+ uri_query      | _null_
+ uri_fragment   | _null_
+ ```
+
+* `uri_normalize` removes standard ports
+```diff
+ uri            | http://www.postgresql.org:80/
+-uri_normalize  | http://www.postgresql.org:80/
++uri_normalize  | http://www.postgresql.org/
+ uri_scheme     | http
+ uri_userinfo   | _null_
+ uri_host       | www.postgresql.org
+ uri_host_inet  | _null_
+ uri_port       | 80
+ uri_path       | /
+```
+```diff
+ uri            | http://host:
+-uri_normalize  | http://host:
++uri_normalize  | http://host
+ uri_scheme     | http
+```
+
+* `uri_normlaize` for IPv6 is normalized differently, also `uri_host` is
+  wrapped with square brackets
+```diff
+ uri            | http://[1080::8:800:200C:417A]/foo
+-uri_normalize  | http://[1080:0000:0000:0000:0008:0800:200c:417a]/foo
++uri_normalize  | http://[1080::8:800:200c:417a]/foo
+ uri_scheme     | http
+ uri_userinfo   | _null_
+-uri_host       | 1080::8:800:200C:417A
++uri_host       | [1080::8:800:200C:417A]
+ uri_host_inet  | 1080::8:800:200c:417a
+```
+
 ## Why not pguri?
 
 Original [pguri](https://github.com/petere/pguri) depends on
