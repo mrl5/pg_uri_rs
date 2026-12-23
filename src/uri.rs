@@ -71,7 +71,7 @@ fn uri_scheme(uri: Uri) -> Option<String> {
 fn uri_userinfo(uri: Uri) -> Option<String> {
     uri.value
         .authority()
-        .and_then(|authority| authority.userinfo().map(|z| z.to_string()))
+        .and_then(|authority| authority.userinfo().map(|x| x.to_string()))
 }
 
 #[pg_extern]
@@ -103,6 +103,27 @@ fn uri_port(uri: Uri) -> Option<i32> {
         }
         None
     })
+}
+
+#[pg_extern]
+fn uri_path(uri: Uri) -> String {
+    uri.value.path().to_string()
+}
+
+#[pg_extern]
+fn uri_path_array(uri: Uri) -> Vec<String> {
+    let mut parts: Vec<String> = uri
+        .value
+        .path()
+        .as_str()
+        .split('/')
+        .map(String::from)
+        .collect();
+
+    if !parts.is_empty() && parts[0].is_empty() {
+        parts.remove(0);
+    }
+    parts
 }
 
 #[cfg(any(test, feature = "pg_test"))]
@@ -245,5 +266,51 @@ mod tests {
         let v = Spi::get_one::<i32>("SELECT uri_port('http://example.com:2147483648'::uri)")
             .expect("query should return a value");
         assert_eq!(v, None, "ports overflowing 32 bit integers return null");
+    }
+
+    #[pg_test]
+    fn uri_path_passes() {
+        let v = Spi::get_one::<String>("SELECT uri_path('http://a.com'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("".to_string()), "empty path returns empty string");
+
+        let v = Spi::get_one::<String>("SELECT uri_path('http://a.com/'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("/".to_string()), "root dir");
+
+        let v = Spi::get_one::<String>("SELECT uri_path('http://a.com/b/c/d/e'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("/b/c/d/e".to_string()), "full path");
+    }
+
+    #[pg_test]
+    fn uri_path_array_passes() {
+        let v = Spi::get_one::<Array<String>>("SELECT uri_path_array('http://a.com'::uri)")
+            .expect("query should return a value")
+            .expect("expected a non-NULL array");
+        let v: Vec<String> = v.iter().map(|item| item.unwrap()).collect();
+        let expected: Vec<String> = vec![];
+        assert_eq!(v, expected, "empty path returns empty vec");
+
+        let v = Spi::get_one::<Array<String>>("SELECT uri_path_array('http://a.com/'::uri)")
+            .expect("query should return a value")
+            .expect("expected a non-NULL array");
+        let v: Vec<String> = v.iter().map(|item| item.unwrap()).collect();
+        assert_eq!(v, vec!["".to_string()], "root dir");
+
+        let v = Spi::get_one::<Array<String>>("SELECT uri_path_array('http://a.com/b/c/d/e'::uri)")
+            .expect("query should return a value")
+            .expect("expected a non-NULL array");
+        let v: Vec<String> = v.iter().map(|item| item.unwrap()).collect();
+        assert_eq!(
+            v,
+            vec![
+                "b".to_string(),
+                "c".to_string(),
+                "d".to_string(),
+                "e".to_string()
+            ],
+            "full path"
+        );
     }
 }
