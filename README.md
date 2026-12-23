@@ -35,7 +35,7 @@ By creating `pg_uri_rs` in rust we get couple benefits over original `pguri` lik
 * no additional operating system dependencies
 * memory safety from rustc
 * by hooking into crates.io ecosystem we can easily extend features beyond
-  original `pguri` ones  -- e.g. separate `url` type for [WHATWG URL
+  original `pguri` ones  -- e.g. additional type for [WHATWG URL
   standard](https://url.spec.whatwg.org/)
 
 ## Why Apache-2.0 license?
