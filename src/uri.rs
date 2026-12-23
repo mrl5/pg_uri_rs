@@ -5,6 +5,7 @@ use pgrx::prelude::*;
 use pgrx::Inet;
 use pgrx::{InOutFuncs, StringInfo};
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use std::ffi::CStr;
 
 #[derive(
@@ -112,19 +113,17 @@ fn uri_path(uri: Uri) -> String {
 
 #[pg_extern]
 fn uri_path_array(uri: Uri) -> Vec<String> {
-    let mut parts: Vec<String> = uri
-        .value
-        .path()
-        .as_str()
-        .split('/')
-        .map(String::from)
-        .collect();
+    let path = uri.value.path().as_str();
+    if path == "/" || path.is_empty() {
+        return vec![];
+    }
+
+    let mut parts: VecDeque<String> = path.split('/').map(String::from).collect();
 
     if !parts.is_empty() && parts[0].is_empty() {
-        // this is needed for backwards compatibility with pguri
-        parts.remove(0);
+        parts.pop_front();
     }
-    parts
+    parts.into()
 }
 
 #[pg_extern]
@@ -307,7 +306,8 @@ mod tests {
             .expect("query should return a value")
             .expect("expected a non-NULL array");
         let v: Vec<String> = v.iter().map(|item| item.unwrap()).collect();
-        assert_eq!(v, vec!["".to_string()], "root dir");
+        let expected: Vec<String> = vec![];
+        assert_eq!(v, expected, "root dir");
 
         let v = Spi::get_one::<Array<String>>("SELECT uri_path_array('http://a.com/b/c/d/e'::uri)")
             .expect("query should return a value")
@@ -323,6 +323,19 @@ mod tests {
             ],
             "full path"
         );
+    }
+
+    #[pg_test]
+    fn uri_path_edge_cases() {
+        let v = Spi::get_one::<String>("SELECT uri_path('foobar'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("foobar".to_string()));
+
+        let v = Spi::get_one::<Array<String>>("SELECT uri_path_array('foobar'::uri)")
+            .expect("query should return a value")
+            .expect("expected a non-NULL array");
+        let v: Vec<String> = v.iter().map(|item| item.unwrap()).collect();
+        assert_eq!(v, vec!["foobar".to_string()],);
     }
 
     #[pg_test]

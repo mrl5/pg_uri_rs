@@ -40,7 +40,7 @@ fn uri_unescape(
         decoded
     };
 
-    let mut text = String::from_utf8(decoded).unwrap_or_else(|e| {
+    let text = String::from_utf8(decoded).unwrap_or_else(|e| {
         error_code!(
             PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
             "decoded bytes aren't valid UTF-8",
@@ -48,11 +48,15 @@ fn uri_unescape(
         )
     });
 
-    if break_conversion {
-        text = normalize_line_breaks(&text);
+    if !break_conversion {
+        convert_breaks_to_lf(&text)
+    } else {
+        text
     }
+}
 
-    text
+fn convert_breaks_to_lf(input: &str) -> String {
+    input.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 fn normalize_line_breaks(input: &str) -> String {
