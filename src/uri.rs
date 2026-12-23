@@ -56,33 +56,39 @@ impl InOutFuncs for Uri {
     }
 }
 
-#[pg_extern]
+/// Applies syntax-based normalization described in Section 6.2.2 of RFC 3986 and Section 5.3.2 of
+/// RFC 3987, along with IPv6 address and default port normalization.
+#[pg_extern(parallel_safe, stable)]
 fn uri_normalize(uri: Uri) -> Uri {
     Uri {
         value: uri.value.normalize(),
     }
 }
 
-#[pg_extern]
+/// Returns the optional scheme component.
+#[pg_extern(parallel_safe, stable)]
 fn uri_scheme(uri: Uri) -> Option<String> {
     uri.value.scheme().map(|x| x.as_str().to_string())
 }
 
-#[pg_extern]
+/// Returns the optional userinfo subcomponent (username:password).
+#[pg_extern(parallel_safe, stable)]
 fn uri_userinfo(uri: Uri) -> Option<String> {
     uri.value
         .authority()
         .and_then(|authority| authority.userinfo().map(|x| x.to_string()))
 }
 
-#[pg_extern]
+/// Returns the host subcomponent
+#[pg_extern(parallel_safe, stable)]
 fn uri_host(uri: Uri) -> Option<String> {
     uri.value
         .authority()
         .map(|authority| authority.host().to_string())
 }
 
-#[pg_extern]
+/// Returns IP address from host (if present) as inet.
+#[pg_extern(parallel_safe, stable)]
 fn uri_host_inet(uri: Uri) -> Option<Inet> {
     uri.value
         .authority()
@@ -93,7 +99,8 @@ fn uri_host_inet(uri: Uri) -> Option<Inet> {
         })
 }
 
-#[pg_extern]
+/// Returns the optional port subcomponent.
+#[pg_extern(parallel_safe, stable)]
 fn uri_port(uri: Uri) -> Option<i32> {
     uri.value.authority().and_then(|authority| {
         if let Some(x) = authority.port() {
@@ -106,12 +113,14 @@ fn uri_port(uri: Uri) -> Option<i32> {
     })
 }
 
-#[pg_extern]
+/// Returns the path component.
+#[pg_extern(parallel_safe, stable)]
 fn uri_path(uri: Uri) -> String {
     uri.value.path().to_string()
 }
 
-#[pg_extern]
+/// Returns the path component as an array.
+#[pg_extern(parallel_safe, stable)]
 fn uri_path_array(uri: Uri) -> Vec<String> {
     let path = uri.value.path().as_str();
     if path == "/" || path.is_empty() {
@@ -126,12 +135,14 @@ fn uri_path_array(uri: Uri) -> Vec<String> {
     parts.into()
 }
 
-#[pg_extern]
+/// Returns the optional query component.
+#[pg_extern(parallel_safe, stable)]
 fn uri_query(uri: Uri) -> Option<String> {
     uri.value.query().map(|x| x.as_str().to_string())
 }
 
-#[pg_extern]
+/// Returns the optional fragment component.
+#[pg_extern(parallel_safe, stable)]
 fn uri_fragment(uri: Uri) -> Option<String> {
     uri.value.fragment().map(|x| x.as_str().to_string())
 }

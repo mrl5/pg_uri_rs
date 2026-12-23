@@ -2,7 +2,9 @@ use crate::errors::error_code;
 use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
 use pgrx::prelude::*;
 
-#[pg_extern]
+/// Applies percent encoding, which replaces reserved characters with the `%`` escape character
+/// followed by a byte value as two hexadecimal digits.
+#[pg_extern(parallel_safe, stable)]
 fn uri_escape(
     original: &str,
     space_to_plus: default!(bool, false),
@@ -23,7 +25,8 @@ fn uri_escape(
     }
 }
 
-#[pg_extern]
+/// Decodes text that was previousely encoded with percent encoding
+#[pg_extern(parallel_safe, stable)]
 fn uri_unescape(
     original: &str,
     plus_to_space: default!(bool, false),

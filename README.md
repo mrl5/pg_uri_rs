@@ -1,16 +1,19 @@
 # pg_uri_rs
 
-This PostgreSQL extension provides an `uri` data type. Advantages over using
+This PostgreSQL extension provides the `uri` data type, compliant with [RFC
+3986](https://datatracker.ietf.org/doc/html/rfc3986). Advantages over using
 plain `text` for storing URIs include:
 * URI syntax checking
 * functions for extracting URI components
 * human-friendly sorting
 
+**All functions are [parallel safe](https://www.postgresql.org/docs/current/parallel-safety.html)**
+
 ## Port of original `pguri` extension
 
 `pg_uri_rs` extension is a port of [pguri](https://github.com/petere/pguri),
 originally created by [Peter Eisentraut](https://peter.eisentraut.org/). The
-objective is to keep the API compatibility with pguri and to extend it with
+objective is to keep the API compatibility with `pguri` and to extend it with
 additional feature(s).
 
 ### Known regressions
