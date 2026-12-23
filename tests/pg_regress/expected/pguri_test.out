@@ -27,7 +27,7 @@ VALUES ('HTTP://www.EXAMPLE.com/'),
        ('http://www.ex%41mple.com/'),
        ('eXAMPLE://a/./b/../b/%63/%7bfoo%7d');
 SELECT * FROM test;
- a  |                                            b
+ a  |                                            b                                            
 ----+-----------------------------------------------------------------------------------------
   1 | http://www.postgresql.org/
   2 | http://www.postgresql.org/docs/devel/static/xfunc-sql.html#XFUNC-SQL-FUNCTION-ARGUMENTS
@@ -43,7 +43,7 @@ SELECT * FROM test;
  12 | http://[FEDC:BA98:7654:3210:FEDC:BA98:7654:3210]:80/index.html
  13 | http://[1080::8:800:200C:417A]/foo
  14 | http://host:
- 15 |
+ 15 | 
  16 | /
  17 | foobar
  18 | /foobar
@@ -196,7 +196,7 @@ uri_userinfo   | admin:password
 uri_host       | 192.168.0.1
 uri_host_inet  | 192.168.0.1
 uri_port       | _null_
-uri_path       |
+uri_path       | 
 uri_path_array | {}
 uri_query      | _null_
 uri_fragment   | _null_
@@ -232,19 +232,19 @@ uri_userinfo   | _null_
 uri_host       | host
 uri_host_inet  | _null_
 uri_port       | _null_
-uri_path       |
+uri_path       | 
 uri_path_array | {}
 uri_query      | _null_
 uri_fragment   | _null_
 -[ RECORD 15 ]-+----------------------------------------------------------------------------------------
-uri            |
-uri_normalize  |
+uri            | 
+uri_normalize  | 
 uri_scheme     | _null_
 uri_userinfo   | _null_
 uri_host       | _null_
 uri_host_inet  | _null_
 uri_port       | _null_
-uri_path       |
+uri_path       | 
 uri_path_array | {}
 uri_query      | _null_
 uri_fragment   | _null_
@@ -323,9 +323,9 @@ uri_fragment   | _null_
 
 \x off
 SELECT DISTINCT b FROM test ORDER BY b;
-                                            b
+                                            b                                            
 -----------------------------------------------------------------------------------------
-
+ 
  /
  /foobar
  HTTP://www.EXAMPLE.com/
@@ -354,7 +354,8 @@ INSERT INTO test2 VALUES ('foo', 'http://www.postgresql.org/');
 SET enable_nestloop = off;
 SET enable_mergejoin = off;
 SELECT * FROM test JOIN test2 ON b = y AND a = 1;
- a |             b              |  x  |             y
+ a |             b              |  x  |             y              
 ---+----------------------------+-----+----------------------------
  1 | http://www.postgresql.org/ | foo | http://www.postgresql.org/
 (1 row)
+
