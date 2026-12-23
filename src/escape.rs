@@ -1,0 +1,93 @@
+use crate::errors::error_code;
+use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
+use pgrx::prelude::*;
+
+#[pg_extern]
+fn uri_escape(
+    original: &str,
+    space_to_plus: default!(bool, false),
+    normalize_breaks: default!(bool, false),
+) -> String {
+    let normalized;
+    let input = if normalize_breaks {
+        normalized = normalize_line_breaks(original);
+        normalized.as_str()
+    } else {
+        original
+    };
+    let encoded = utf8_percent_encode(input, NON_ALPHANUMERIC).to_string();
+    if space_to_plus {
+        encoded.replace("%20", "+")
+    } else {
+        encoded
+    }
+}
+
+#[pg_extern]
+fn uri_unescape(
+    original: &str,
+    plus_to_space: default!(bool, false),
+    break_conversion: default!(bool, false),
+) -> String {
+    let decoded = percent_decode_str(original).collect::<Vec<u8>>();
+
+    let decoded = if plus_to_space {
+        decoded
+            .into_iter()
+            .map(|b| if b == b'+' { b' ' } else { b })
+            .collect::<Vec<u8>>()
+    } else {
+        decoded
+    };
+
+    let mut text = String::from_utf8(decoded).unwrap_or_else(|e| {
+        error_code!(
+            PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION,
+            "decoded bytes aren't valid UTF-8",
+            e.to_string()
+        )
+    });
+
+    if break_conversion {
+        text = normalize_line_breaks(&text);
+    }
+
+    text
+}
+
+fn normalize_line_breaks(input: &str) -> String {
+    // Convert CRLF, lone CR, and lone LF to CRLF.
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                out.push_str("\r\n");
+            }
+            '\n' => out.push_str("\r\n"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+#[cfg(any(test, feature = "pg_test"))]
+#[pg_schema]
+mod tests {
+    use pgrx::prelude::*;
+
+    #[pg_test]
+    fn uri_escape_and_unescape() {
+        let v = Spi::get_one::<String>("SELECT uri_escape('foo bar')")
+            .expect("query should return a value");
+        assert_eq!(v, Some("foo%20bar".to_string()));
+
+        let v = Spi::get_one::<String>("SELECT uri_unescape('foo%20bar')")
+            .expect("query should return a value");
+        assert_eq!(v, Some("foo bar".to_string()));
+    }
+}

@@ -1,4 +1,5 @@
 mod errors;
+mod escape;
 mod uri;
 
 ::pgrx::pg_module_magic!(name, version);
