@@ -92,6 +92,19 @@ fn uri_host_inet(uri: Uri) -> Option<Inet> {
         })
 }
 
+#[pg_extern]
+fn uri_port(uri: Uri) -> Option<i32> {
+    uri.value.authority().and_then(|authority| {
+        if let Some(x) = authority.port() {
+            if let Ok(port) = x.as_str().parse::<i32>() {
+                return Some(port);
+            }
+            return None;
+        }
+        None
+    })
+}
+
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
@@ -107,6 +120,18 @@ mod tests {
             .expect("query should return a value");
 
         let value = UriRef::parse("https://example.com/a?x=1".to_string()).unwrap();
+        assert_eq!(uri.unwrap(), Uri { value });
+    }
+
+    #[pg_test]
+    fn uri_type_port_integer_overflow_pguri_backwards_compatible() {
+        let i32_overflow: i64 = (i32::MAX as i64) + 1;
+        let uri = Spi::get_one::<Uri>(
+            format!("SELECT 'https://example.com:{}/a?x=1'::uri", i32_overflow).as_str(),
+        )
+        .expect("query should return a value");
+
+        let value = UriRef::parse("https://example.com:2147483648/a?x=1".to_string()).unwrap();
         assert_eq!(uri.unwrap(), Uri { value });
     }
 
@@ -193,5 +218,32 @@ mod tests {
         let v = Spi::get_one::<Inet>("SELECT uri_host_inet('https://[::1]'::uri)")
             .expect("query should return a value");
         assert_eq!(v.as_deref(), Some("::1"), "IPv6 is returned");
+    }
+
+    #[pg_test]
+    fn uri_port_passes() {
+        let v = Spi::get_one::<i32>("SELECT uri_port('http://example.com'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, None, "empty port returns null");
+
+        let v = Spi::get_one::<i32>("SELECT uri_port('http://example.com:65535'::uri)")
+            .expect("query should return a value");
+        assert_eq!(
+            v,
+            Some(u16::MAX.into()),
+            "ports within unsigned 16 bit integers are supported"
+        );
+
+        let v = Spi::get_one::<i32>("SELECT uri_port('http://example.com:2147483647'::uri)")
+            .expect("query should return a value");
+        assert_eq!(
+            v,
+            Some(i32::MAX.into()),
+            "ports within 32 bit integers are supported"
+        );
+
+        let v = Spi::get_one::<i32>("SELECT uri_port('http://example.com:2147483648'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, None, "ports overflowing 32 bit integers return null");
     }
 }
