@@ -64,7 +64,7 @@ fn uri_normalize(uri: Uri) -> Uri {
 
 #[pg_extern]
 fn uri_scheme(uri: Uri) -> Option<String> {
-    uri.value.scheme().map(|x| x.as_str().to_owned())
+    uri.value.scheme().map(|x| x.as_str().to_string())
 }
 
 #[pg_extern]
@@ -78,7 +78,7 @@ fn uri_userinfo(uri: Uri) -> Option<String> {
 fn uri_host(uri: Uri) -> Option<String> {
     uri.value
         .authority()
-        .map(|authority| authority.host().to_owned())
+        .map(|authority| authority.host().to_string())
 }
 
 #[pg_extern]
@@ -121,9 +121,20 @@ fn uri_path_array(uri: Uri) -> Vec<String> {
         .collect();
 
     if !parts.is_empty() && parts[0].is_empty() {
+        // this is needed for backwards compatibility with pguri
         parts.remove(0);
     }
     parts
+}
+
+#[pg_extern]
+fn uri_query(uri: Uri) -> Option<String> {
+    uri.value.query().map(|x| x.as_str().to_string())
+}
+
+#[pg_extern]
+fn uri_fragment(uri: Uri) -> Option<String> {
+    uri.value.fragment().map(|x| x.as_str().to_string())
 }
 
 #[cfg(any(test, feature = "pg_test"))]
@@ -312,5 +323,43 @@ mod tests {
             ],
             "full path"
         );
+    }
+
+    #[pg_test]
+    fn uri_query_passes() {
+        let v = Spi::get_one::<String>("SELECT uri_query('http://a.com'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, None, "absent query returns null");
+
+        let v = Spi::get_one::<String>("SELECT uri_query('http://a.com?'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("".to_string()), "empty query returns empty string");
+
+        let v = Spi::get_one::<String>("SELECT uri_query('http://a.com?b'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("b".to_string()), "single no value param");
+
+        let v = Spi::get_one::<String>("SELECT uri_query('http://a.com?b&c=d'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("b&c=d".to_string()), "multi params");
+    }
+
+    #[pg_test]
+    fn uri_fragments_passes() {
+        let v = Spi::get_one::<String>("SELECT uri_fragment('http://a.com'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, None, "absent fragments returns null");
+
+        let v = Spi::get_one::<String>("SELECT uri_fragment('http://a.com#'::uri)")
+            .expect("query should return a value");
+        assert_eq!(
+            v,
+            Some("".to_string()),
+            "empty fragments returns empty string"
+        );
+
+        let v = Spi::get_one::<String>("SELECT uri_fragment('http://a.com#b'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v, Some("b".to_string()), "some value");
     }
 }
