@@ -22,7 +22,7 @@ use std::ffi::CStr;
 )]
 #[inoutfuncs]
 pub(crate) struct Uri {
-    value: String,
+    value: UriRef<String>,
 }
 
 impl InOutFuncs for Uri {
@@ -35,7 +35,7 @@ impl InOutFuncs for Uri {
             )
         });
 
-        UriRef::parse(value).unwrap_or_else(|e| {
+        let value = UriRef::parse(value).unwrap_or_else(|e| {
             error_code!(
                 PgSqlErrorCode::ERRCODE_DATATYPE_MISMATCH,
                 format!("invalid URI: {value}"),
@@ -49,21 +49,13 @@ impl InOutFuncs for Uri {
     }
 
     fn output(&self, buffer: &mut StringInfo) {
-        buffer.push_str(&self.value);
+        buffer.push_str(self.value.as_str());
     }
 }
 
 #[pg_extern]
 fn uri_host(uri: Uri) -> String {
-    let parsed = UriRef::parse(uri.value.as_str()).unwrap_or_else(|e| {
-        error_code!(
-            PgSqlErrorCode::ERRCODE_DATATYPE_MISMATCH,
-            format!(r###"invalid URI: "{}""###, uri.value),
-            e.to_string()
-        )
-    });
-
-    parsed
+    uri.value
         .authority()
         .map(|authority| authority.host().to_owned())
         .unwrap_or_default()
