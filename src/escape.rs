@@ -42,7 +42,7 @@ fn uri_unescape(
 
     let mut text = String::from_utf8(decoded).unwrap_or_else(|e| {
         error_code!(
-            PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION,
+            PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
             "decoded bytes aren't valid UTF-8",
             e.to_string()
         )

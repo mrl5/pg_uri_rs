@@ -31,7 +31,7 @@ impl InOutFuncs for Uri {
     fn input(input: &CStr) -> Self {
         let value = input.to_str().unwrap_or_else(|e| {
             error_code!(
-                PgSqlErrorCode::ERRCODE_DATATYPE_MISMATCH,
+                PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION,
                 "URI input must be valid UTF-8",
                 e.to_string()
             )
@@ -39,7 +39,7 @@ impl InOutFuncs for Uri {
 
         let value = UriRef::parse(value).unwrap_or_else(|e| {
             error_code!(
-                PgSqlErrorCode::ERRCODE_DATATYPE_MISMATCH,
+                PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION,
                 format!("invalid URI: {value}"),
                 e.to_string()
             )
