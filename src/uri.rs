@@ -1,6 +1,8 @@
 use crate::errors::error_code;
+use fluent_uri::component::Host;
 use fluent_uri::UriRef;
 use pgrx::prelude::*;
+use pgrx::Inet;
 use pgrx::{InOutFuncs, StringInfo};
 use serde::{Deserialize, Serialize};
 use std::ffi::CStr;
@@ -54,8 +56,22 @@ impl InOutFuncs for Uri {
 }
 
 #[pg_extern]
+fn uri_normalize(uri: Uri) -> Uri {
+    Uri {
+        value: uri.value.normalize(),
+    }
+}
+
+#[pg_extern]
 fn uri_scheme(uri: Uri) -> Option<String> {
     uri.value.scheme().map(|x| x.as_str().to_owned())
+}
+
+#[pg_extern]
+fn uri_userinfo(uri: Uri) -> Option<String> {
+    uri.value
+        .authority()
+        .and_then(|authority| authority.userinfo().map(|z| z.to_string()))
 }
 
 #[pg_extern]
@@ -65,11 +81,23 @@ fn uri_host(uri: Uri) -> Option<String> {
         .map(|authority| authority.host().to_owned())
 }
 
+#[pg_extern]
+fn uri_host_inet(uri: Uri) -> Option<Inet> {
+    uri.value
+        .authority()
+        .and_then(|authority| match authority.host_parsed() {
+            Host::Ipv4(x) => Some(Inet(x.to_string())),
+            Host::Ipv6(x) => Some(Inet(x.to_string())),
+            _ => None,
+        })
+}
+
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
     use fluent_uri::UriRef;
     use pgrx::prelude::*;
+    use pgrx::Inet;
 
     use crate::uri::Uri;
 
@@ -107,12 +135,36 @@ mod tests {
     }
 
     #[pg_test]
+    fn uri_normalize_passes() {
+        let v =
+            Spi::get_one::<Uri>("SELECT uri_normalize('eXAMPLE://a/./b/../b/%63/%7bfoo%7d'::uri)")
+                .expect("query should return a value");
+
+        let value = UriRef::parse("example://a/b/c/%7Bfoo%7D").unwrap();
+        assert_eq!(
+            v.unwrap(),
+            Uri {
+                value: value.to_owned()
+            }
+        );
+    }
+
+    #[pg_test]
     fn uri_scheme_passes() {
         let v = Spi::get_one::<String>(
             "SELECT uri_scheme('https://user:password@example.com:443/a?b=1#c'::uri)",
         )
         .expect("query should return a value");
-        assert_eq!(v.as_deref(), Some("https"))
+        assert_eq!(v.as_deref(), Some("https"));
+    }
+
+    #[pg_test]
+    fn uri_userinfo_passes() {
+        let v = Spi::get_one::<String>(
+            "SELECT uri_userinfo('https://user:password@example.com:443/a?b=1#c'::uri)",
+        )
+        .expect("query should return a value");
+        assert_eq!(v.as_deref(), Some("user:password"));
     }
 
     #[pg_test]
@@ -121,6 +173,25 @@ mod tests {
             "SELECT uri_host('https://user:password@example.com:443/a?b=1#c'::uri)",
         )
         .expect("query should return a value");
-        assert_eq!(v.as_deref(), Some("example.com"))
+        assert_eq!(v.as_deref(), Some("example.com"));
+    }
+
+    #[pg_test]
+    fn uri_host_inet_passes() {
+        let v = Spi::get_one::<Inet>("SELECT uri_host_inet('https://example.com'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v.as_deref(), None, "registered hostname returns null");
+
+        let v = Spi::get_one::<Inet>("SELECT uri_host_inet('https://localhost'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v.as_deref(), None, "localhost returns null");
+
+        let v = Spi::get_one::<Inet>("SELECT uri_host_inet('https://127.0.0.1'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v.as_deref(), Some("127.0.0.1"), "IPv4 is returned");
+
+        let v = Spi::get_one::<Inet>("SELECT uri_host_inet('https://[::1]'::uri)")
+            .expect("query should return a value");
+        assert_eq!(v.as_deref(), Some("::1"), "IPv6 is returned");
     }
 }
