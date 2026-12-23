@@ -15,7 +15,7 @@ pg_bench = ["dep:pgrx-bench"]
 
 [dependencies]
 pgrx = "=0.20.1"
-fluent-uri = { version = "0.4.1", features = ["std", "serde"] }
+fluent-uri = { version = "0.4.1", features = ["std", "serde", "alloc"] }
 serde = { version = "^1", features = ["derive"] }
 
 [dependencies.pgrx-bench]

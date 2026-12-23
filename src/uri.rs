@@ -54,24 +54,32 @@ impl InOutFuncs for Uri {
 }
 
 #[pg_extern]
-fn uri_host(uri: Uri) -> String {
+fn uri_scheme(uri: Uri) -> Option<String> {
+    uri.value.scheme().map(|x| x.as_str().to_owned())
+}
+
+#[pg_extern]
+fn uri_host(uri: Uri) -> Option<String> {
     uri.value
         .authority()
         .map(|authority| authority.host().to_owned())
-        .unwrap_or_default()
 }
 
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
+    use fluent_uri::UriRef;
     use pgrx::prelude::*;
 
+    use crate::uri::Uri;
+
     #[pg_test]
-    fn uri_type_round_trips_and_parses() {
-        let host = Spi::get_one::<String>("SELECT uri_host('https://example.com/a?x=1'::uri)")
+    fn uri_type_parses() {
+        let uri = Spi::get_one::<Uri>("SELECT 'https://example.com/a?x=1'::uri")
             .expect("query should return a value");
 
-        assert_eq!(host.as_deref(), Some("example.com"));
+        let value = UriRef::parse("https://example.com/a?x=1".to_string()).unwrap();
+        assert_eq!(uri.unwrap(), Uri { value });
     }
 
     #[pg_test]
@@ -96,5 +104,23 @@ mod tests {
         .execute();
 
         assert!(rejected, "URI with backslashes should be rejected");
+    }
+
+    #[pg_test]
+    fn uri_scheme_passes() {
+        let v = Spi::get_one::<String>(
+            "SELECT uri_scheme('https://user:password@example.com:443/a?b=1#c'::uri)",
+        )
+        .expect("query should return a value");
+        assert_eq!(v.as_deref(), Some("https"))
+    }
+
+    #[pg_test]
+    fn uri_host_passes() {
+        let v = Spi::get_one::<String>(
+            "SELECT uri_host('https://user:password@example.com:443/a?b=1#c'::uri)",
+        )
+        .expect("query should return a value");
+        assert_eq!(v.as_deref(), Some("example.com"))
     }
 }
