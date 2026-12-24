@@ -1,5 +1,5 @@
 # base
-FROM docker.io/library/rust:trixie as builder-base
+FROM docker.io/library/rust:trixie AS builder-base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-common \
     && echo | /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh \
@@ -16,7 +16,7 @@ RUN rustup toolchain install \
     && cargo install --locked --version 0.20.1 cargo-pgrx
 
 # PostgreSQL 18.x
-FROM builder-base as pg18
+FROM builder-base AS pg18
 ARG PG_MAJOR=18
 ARG TARGETARCH
 RUN apt-get update \
@@ -34,7 +34,7 @@ RUN cargo pgrx init --pg${PG_MAJOR} $(which pg_config) \
         --out-dir="/out/${TARGETARCH}/pg${PG_MAJOR}"
 
 # PostgreSQL 19.x
-FROM builder-base as pg19
+FROM builder-base AS pg19
 ARG PG_MAJOR=19
 ARG TARGETARCH
 RUN apt-get update \
