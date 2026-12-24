@@ -33,8 +33,17 @@ Run the Rust tests and PostgreSQL regression tests:
 make test
 ```
 
-The regression test command resets its test database; do not point it at a
-database containing data you need to keep.
+This runs `cargo test` followed by `cargo pgrx regress --resetdb`. The regression
+test command resets its test database; do not point it at a database containing
+data you need to keep.
+
+To run the CI test commands without the explicit database reset:
+
+```console
+make test-ci
+```
+
+This runs `cargo test` followed by `cargo pgrx regress`, without `--resetdb`.
 
 ## Lint and formatting
 

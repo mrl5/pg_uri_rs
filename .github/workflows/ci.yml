@@ -41,7 +41,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --workdir /workspace \
             pg-uri-dev:ci \
-            make lint-ci test
+            make lint-ci test-ci
 
   release:
     needs: check

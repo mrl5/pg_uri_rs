@@ -10,6 +10,11 @@ test:
 	cargo pgrx regress --resetdb
 .PHONY: test
 
+test-ci:
+	cargo test
+	cargo pgrx regress
+.PHONY: test-ci
+
 lint:
 	cargo clippy --fix --allow-staged --allow-dirty
 	cargo fmt --all
