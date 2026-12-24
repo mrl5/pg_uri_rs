@@ -21,6 +21,6 @@ RUN adduser \
 
 
 USER $USERNAME
-
 WORKDIR /home/$USERNAME
 ENV LANG=C.UTF-8
+RUN cargo install --locked --version 0.20.1 cargo-pgrx && cargo pgrx init --pg19 download

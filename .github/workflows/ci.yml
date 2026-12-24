@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.created == true && github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 scripts/verify_tag_version.py
+
+      - name: Build dev image
+        run: |
+          docker build \
+            --file containers/dev.Containerfile \
+            --build-arg USER_UID="$(id -u)" \
+            --tag pg-uri-dev:ci \
+            .
+
+      - name: Lint
+        run: |
+          docker run --rm \
+            --env USER=dev \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            pg-uri-dev:ci \
+            make lint-ci
+
+      - name: Test
+        run: |
+          docker run --rm \
+            --env USER=dev \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            pg-uri-dev:ci \
+            make test
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.event.created == true && github.event.deleted == false
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml

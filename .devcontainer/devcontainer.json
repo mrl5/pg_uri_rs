@@ -1,7 +1,6 @@
 {
   "runArgs": ["--name", "pg_uri_rs"],
   "dockerFile": "../containers/dev.Containerfile",
-  "postCreateCommand": "cargo install --locked --version 0.20.1 cargo-pgrx && cargo install just && cargo pgrx init --pg18 download --pg19 download",
   "customizations": {
     "vscode": {
       "extensions": [

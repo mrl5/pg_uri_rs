@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+
+      - name: Build release packages
+        run: make release
+
+      - name: Prepare architecture-named packages
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p packages
+          mapfile -d '' packages < <(find "artifacts/$EXPECTED_ARCH" -type f -name '*.deb' -print0)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "No .deb packages found for $EXPECTED_ARCH" >&2
+            exit 1
+          fi
+          for package in "${packages[@]}"; do
+            arch=$(dpkg-deb --field "$package" Architecture)
+            if [ "$arch" != "$EXPECTED_ARCH" ]; then
+              echo "Unexpected architecture: $arch (expected $EXPECTED_ARCH)" >&2
+              exit 1
+            fi
+            name=$(dpkg-deb --field "$package" Package)
+            version=$(dpkg-deb --field "$package" Version)
+            cp "$package" "packages/${name}_${version}_${arch}.deb"
+          done
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: packages/*.deb
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: deb-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mapfile -d '' packages < <(find artifacts -type f -name '*.deb' -print0)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "No .deb packages found" >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "${packages[@]}" \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --draft \
+            --prerelease \
+            --latest=false
