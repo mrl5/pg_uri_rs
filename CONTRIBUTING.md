@@ -7,6 +7,20 @@
 4. Push your branch.
 5. Open new pull request
 
+## Commit messages and pull request titles
+
+Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+for commit messages and pull request titles. PR titles are checked automatically.
+Release notes are generated from Conventional Commit messages.
+
+Examples:
+
+```text
+feat: add URI operator
+fix(parser): reject invalid port
+feat!: change URI normalization
+```
+
 ## Dev Container
 
 This repo provides you a [dev container](https://containers.dev/). Consider

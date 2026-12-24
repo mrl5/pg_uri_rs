@@ -29,6 +29,14 @@ Respond like smart caveman. Cut filler; keep technical substance.
 - Prefer targeted edits over rewrites.
 - Avoid speculative abstractions, unsolicited refactors, dependency upgrades, or extra features.
 
+## Project conventions
+
+- Follow Conventional Commits for commit messages and pull request titles.
+- Read `CONTRIBUTING.md` for setup and checks, and `MAINTAINERS.md` for releases.
+- Use existing Makefile targets instead of duplicating their commands.
+- Never run `scripts/release.sh`, push tags, or publish releases without explicit approval.
+- Keep automated releases as draft prereleases unless explicitly asked otherwise.
+
 ## Reporting
 
 - Be concise.

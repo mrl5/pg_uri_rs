@@ -30,6 +30,8 @@ Leaving the label attached does not trigger checks for later commits.
 
 1. Update `[package].version` in `Cargo.toml` to the intended release version.
    Use a new version for each release; do not reuse an existing release tag.
+   Release notes are generated in CI from Conventional Commits; no local
+   changelog generation is required.
 2. Refresh `Cargo.lock` to reflect the package version change, and review the diff.
 3. Run `make lint-ci` and `make test` in the development container.
 4. Commit the version change and any other release changes through the normal
@@ -63,14 +65,16 @@ A new `v*` tag push triggers `.github/workflows/ci.yml`:
 2. Run lint checks and tests using `containers/dev.Containerfile`.
 3. Call `.github/workflows/release.yml` to build packages using
    `containers/build.Containerfile` on native amd64 and arm64 runners.
-4. Create a **draft prerelease** containing the `.deb` files for both
-   architectures. Asset names include the package name, version, and architecture.
+4. Generate release notes from Conventional Commits for the current tag using
+   git-cliff and `cliff.toml`, then create a **draft prerelease** containing the
+   notes and `.deb` files for both architectures. Asset names include the package
+   name, version, and architecture.
 
 Check the Actions run, then inspect the draft on the repository's Releases page.
 Confirm that the expected PostgreSQL packages exist for both architectures.
 The workflow does not publish the draft automatically.
 
-When ready, add release notes and publish the draft, keeping **pre-release**
+When ready, review the generated release notes and publish the draft, keeping **pre-release**
 enabled. Do not promote it to a stable release.
 
 If repository release immutability is enabled, publishing locks the release's
