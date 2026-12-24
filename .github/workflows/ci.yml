@@ -34,23 +34,14 @@ jobs:
             --tag pg-uri-dev:ci \
             .
 
-      - name: Lint
+      - name: Lint and test
         run: |
           docker run --rm \
             --env USER=dev \
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --workdir /workspace \
             pg-uri-dev:ci \
-            make lint-ci
-
-      - name: Test
-        run: |
-          docker run --rm \
-            --env USER=dev \
-            --volume "$GITHUB_WORKSPACE:/workspace" \
-            --workdir /workspace \
-            pg-uri-dev:ci \
-            make test
+            make lint-ci test
 
   release:
     needs: check
