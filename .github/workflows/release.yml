@@ -76,6 +76,7 @@ jobs:
             echo "No .deb packages found" >&2
             exit 1
           fi
+          sha256sum "${packages[@]}"
           gh release create "$RELEASE_TAG" "${packages[@]}" \
             --verify-tag \
             --title "$RELEASE_TAG" \
