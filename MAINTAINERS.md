@@ -1,5 +1,22 @@
 # Maintainer guide
 
+## Running CI on pull requests
+
+Pull request checks run on demand when the `run-ci` label is applied.
+
+1. Create the `run-ci` repository label if it does not already exist.
+2. Review the pull request before triggering execution of its code.
+3. Apply `run-ci` to the pull request, then monitor the CI run in Actions.
+
+The workflow checks the pull request's merge commit, running lint checks and
+tests in the development container. It skips tag-version verification and does
+not build or create a release. Fork pull requests may also require GitHub Actions
+approval before execution.
+
+Opening a pull request or pushing new commits does not automatically run CI.
+To request another run, including after new commits, remove and reapply `run-ci`.
+Leaving the label attached does not trigger checks for later commits.
+
 ## Creating a new release
 
 ### Prepare the release commit

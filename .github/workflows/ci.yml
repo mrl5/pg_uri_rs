@@ -4,16 +4,20 @@ on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    types: [labeled]
 
 permissions:
   contents: read
 
 jobs:
   check:
-    if: github.event.created == true && github.event.deleted == false
+    if: >-
+      (github.event_name == 'push' && github.event.created == true && github.event.deleted == false) ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'run-ci')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout tagged commit
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Verify tag matches package version
