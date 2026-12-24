@@ -12,7 +12,8 @@ plain `text` for storing URIs include:
 ## How to install?
 Build with:
 ```console
-docker build -f ./containers/build.Containerfile --target artifacts --output type=local,dest=./artifacts .
+docker build -f ./containers/build.Containerfile --target artifacts \
+    --output type=local,dest=./artifacts .
 ```
 And then install `.deb` file. Example for PostgreSQL 19:
 ```console
@@ -146,7 +147,8 @@ But you can try to build the extension for older versions as well by changing
  pg_test = []
 ```
 
-and extending [build.Containerfile](./containers/build.Containerfile)
+and extending
+[containers/build.Containerfile](./containers/build.Containerfile)
 accordingly.
 
 ## Usage
