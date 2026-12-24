@@ -9,6 +9,16 @@ plain `text` for storing URIs include:
 
 **All functions are [parallel safe](https://www.postgresql.org/docs/current/parallel-safety.html)**
 
+## How to install?
+Build with:
+```console
+docker build -f ./containers/build.Containerfile --target artifacts --output type=local,dest=./artifacts .
+```
+And then install `.deb` file. Example for PostgreSQL 19:
+```console
+sudo apt install ./postgresql-19-pg-uri-rs_*_amd64.deb
+```
+
 ## Port of original `pguri` extension
 
 `pg_uri_rs` extension is a port of [pguri](https://github.com/petere/pguri),

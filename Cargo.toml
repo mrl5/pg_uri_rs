@@ -2,6 +2,13 @@
 name = "pg_uri_rs"
 version = "0.0.0"
 edition = "2021"
+description = "uri type and utils for PostgreSQL"
+license = "Apache-2.0"
+repository = "https://github.com/mrl5/pg_uri_rs"
+readme = "README.md"
+
+[package.metadata.deb]
+maintainer = "Jakub Kołodziejczak <31549762+mrl5@users.noreply.github.com>"
 
 [lib]
 crate-type = ["cdylib"]
