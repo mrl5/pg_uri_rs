@@ -25,7 +25,7 @@ fn uri_escape(
     }
 }
 
-/// Decodes text that was previousely encoded with percent encoding
+/// Decodes all percent-encodings in the text.
 #[pg_extern(parallel_safe, stable)]
 fn uri_unescape(
     original: &str,
