@@ -1,7 +1,14 @@
 FROM docker.io/library/rust:trixie
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
+    && echo | /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+
+ENV PATH="/usr/lib/postgresql/19/bin:${PATH}"
+
 # https://github.com/pgcentralfoundation/pgrx#system-requirements
 RUN apt-get update && apt-get install -y \
+    postgresql-19 postgresql-server-dev-19 \
     git \
     clang llvm libclang-dev \
     build-essential libreadline-dev zlib1g-dev flex bison libxml2-dev libxslt-dev libssl-dev libxml2-utils xsltproc ccache pkg-config libicu-dev
@@ -19,8 +26,13 @@ RUN adduser \
     --uid "${USER_UID}" \
     "${USERNAME}"
 
+# Allow pgrx tests to install extensions into the packaged PostgreSQL instance.
+RUN chown "${USERNAME}" \
+    "$(pg_config --pkglibdir)" \
+    "$(pg_config --sharedir)/extension"
 
 USER $USERNAME
 WORKDIR /home/$USERNAME
 ENV LANG=C.UTF-8
-RUN cargo install --locked --version 0.20.1 cargo-pgrx && cargo pgrx init --pg19 download
+RUN cargo install --locked --version 0.20.1 cargo-pgrx \
+    && cargo pgrx init --pg19 "$(command -v pg_config)"
