@@ -1,4 +1,11 @@
-# Maintainer guide
+# Maintainers
+
+| Maintainer | Responsibilities |
+| --- | --- |
+| [@mrl5](https://github.com/mrl5) | Reviews, releases, and project direction |
+
+For general questions, use GitHub issues. For security reports, follow
+[SECURITY.md](SECURITY.md).
 
 ## Running CI on pull requests
 
