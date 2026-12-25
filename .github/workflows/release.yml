@@ -56,21 +56,13 @@ jobs:
             name=$(dpkg-deb --field "$package" Package)
             version=$(dpkg-deb --field "$package" Version)
             cp "$package" "packages/${name}_${version}_${DISTRO}_${arch}.deb"
-            tar -czf "packages/${name}_${version}_${DISTRO}_${arch}.tar.gz" \
-              -C "$(dirname "$package")" usr \
-              -C "$GITHUB_WORKSPACE" LICENSE
           done
-
-      - name: Record archive checksums
-        run: sha256sum packages/*.tar.gz
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
           name: release-assets-${{ matrix.distro }}-${{ matrix.arch }}
-          path: |
-            packages/*.deb
-            packages/*.tar.gz
+          path: packages/*.deb
           if-no-files-found: error
 
   release:
@@ -103,7 +95,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          mapfile -d '' packages < <(find artifacts -type f \( -name '*.deb' -o -name '*.tar.gz' \) -print0)
+          mapfile -d '' packages < <(find artifacts -type f -name '*.deb' -print0)
           if [ "${#packages[@]}" -eq 0 ]; then
             echo "No release assets found" >&2
             exit 1
