@@ -11,20 +11,28 @@ plain `text` for storing URIs include:
 
 ## How to install?
 
-### Standalone
-Build for your Debian distribution:
+Use prebuilt artifacts from [GitHub Releases](https://github.com/mrl5/pg_uri_rs/releases)
+for standalone installations, or the CNPG container images below for Kubernetes.
+Select the PostgreSQL major, Debian distribution (Trixie or Bookworm), and CPU
+architecture (amd64 or arm64) matching your system.
+
+### Debian packages
+
+Download `<package>_<version>_<distro>_<arch>.deb` from the release assets.
+For example, install the Trixie package for PostgreSQL 19 on amd64:
+
 ```console
-make release DISTRO=trixie
-# Or: make release DISTRO=bookworm
-```
-Packages are exported under `artifacts/<distro>/<arch>/pg<major>/`.
-For example, install the local Trixie build for PostgreSQL 19:
-```console
-sudo apt install ./artifacts/trixie/amd64/pg19/*.deb
+sudo apt install ./postgresql-19-pg-uri-rs_VERSION_trixie_amd64.deb
 ```
 
-Release assets include the distribution in their filenames:
-`<package>_<version>_<distro>_<arch>.deb`. Select the package matching your system.
+Replace `VERSION` with the release version. Then connect to the intended database
+with sufficient privileges and run:
+
+```sql
+CREATE EXTENSION pg_uri_rs;
+```
+
+### Precompiled artifact archives
 
 Releases also include `<package>_<version>_<distro>_<arch>.tar.gz` archives
 containing the precompiled `.so`, extension control and SQL files under `usr/`,
@@ -37,25 +45,14 @@ tar -xzf postgresql-19-pg-uri-rs_VERSION_trixie_amd64.tar.gz -C pg-uri-artifacts
 ```
 
 Replace `VERSION` with the release version. Do not extract directly into `/`.
-The build container also exports unpacked extension files alongside each `.deb`.
-You can install these without using a Debian package manager, provided the
-binaries are compatible with the target system. Archives do not make binaries
-portable to arbitrary distributions; rebuild for incompatible libc or library
-requirements.
+Use the target PostgreSQL installation's `pg_config --pkglibdir` and
+`pg_config --sharedir` to locate its library and extension directories rather
+than assuming Debian paths. Install the extracted `.so`, control, and SQL files
+there, then run `CREATE EXTENSION pg_uri_rs` in the intended database.
 
-Use `DISTRO=bookworm` and a matching output directory for Bookworm. The output
-for each PostgreSQL major contains:
-```text
-artifacts/<distro>/<arch>/pg<major>/
-├── postgresql-<major>-pg-uri-rs_<version>_<arch>.deb
-└── usr/
-    ├── lib/postgresql/<major>/lib/pg_uri_rs.so
-    └── share/postgresql/<major>/extension/
-        ├── pg_uri_rs.control
-        └── pg_uri_rs--<version>.sql
-```
-On the target host, use the target PostgreSQL installation's `pg_config` to
-locate its directories rather than assuming Debian paths.
+Archives do not make binaries portable to arbitrary distributions; rebuild for
+incompatible libc or library requirements. Manual installations are not tracked
+by the host package manager.
 
 ### CloudNativePG ImageVolume extension
 
@@ -106,6 +103,38 @@ The image contains `/lib`, `/share/extension`, and `/licenses`. It is mounted
 read-only by CNPG, not run as a PostgreSQL server. Builds smoke-test extension
 creation and its SQL version against the matching CNPG image; full Kubernetes
 E2E validation remains separate.
+
+## Building from source
+
+Use Docker and the supplied Makefile target to build for your Debian distribution:
+
+```console
+make release DISTRO=trixie
+# Or: make release DISTRO=bookworm
+```
+
+This uses `containers/build.Containerfile` to compile for PostgreSQL 18 and 19.
+The build exports `.deb` packages and unpacked extension files under
+`artifacts/<distro>/<arch>/pg<major>/`:
+
+```text
+artifacts/<distro>/<arch>/pg<major>/
+├── postgresql-<major>-pg-uri-rs_<version>_<arch>.deb
+└── usr/
+    ├── lib/postgresql/<major>/lib/pg_uri_rs.so
+    └── share/postgresql/<major>/extension/
+        ├── pg_uri_rs.control
+        └── pg_uri_rs--<version>.sql
+```
+
+For example, install a local Trixie build for PostgreSQL 19:
+
+```console
+sudo apt install ./artifacts/trixie/amd64/pg19/*.deb
+```
+
+For other distributions, adapt the builder's base image and dependencies, then
+rebuild and test against the target PostgreSQL installation.
 
 ## Port of original `pguri` extension
 
