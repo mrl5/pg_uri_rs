@@ -19,10 +19,8 @@ filter_commits = false
 sort_commits = "oldest"
 tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+.*$"
 commit_parsers = [
-  { message = "^feat", group = "Features" },
-  { message = "^fix", group = "Bug fixes" },
-  { message = "^perf", group = "Performance" },
-  { message = "^refactor", group = "Refactoring" },
-  { message = "^docs", group = "Documentation" },
-  { message = ".*", group = "Maintenance" },
+  { message = "^feat(\\(|!?:)", group = "Features" },
+  { message = "^fix(\\(|!?:)", group = "Bug fixes" },
+  { message = "^perf(\\(|!?:)", group = "Performance" },
+  { message = ".*", group = "Other breaking changes", skip = true },
 ]
