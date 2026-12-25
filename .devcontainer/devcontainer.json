@@ -10,6 +10,7 @@
     }
   },
   "remoteUser": "dev",
+  "postStartCommand": "sudo /usr/local/sbin/fix-pgrx-permissions",
   "containerEnv": {
     "USER": "dev"
   }
