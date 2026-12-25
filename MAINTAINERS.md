@@ -26,6 +26,14 @@ Leaving the label attached does not trigger checks for later commits.
 
 ## Creating a new release
 
+### Release signatures
+
+Release tags must have valid GPG signatures; target commits do not require
+separate signatures. Configure local Git signing before releasing. CI imports
+approved ASCII-armored public keys from the repository Actions variable
+`GPG_PUBLIC_KEYS` into an isolated keyring; missing keys or failed tag verification
+block release builds. Never upload private keys.
+
 ### Prepare the release commit
 
 1. Update `[package].version` in `Cargo.toml` to the intended release version.
@@ -48,8 +56,11 @@ bash scripts/release.sh
 ```
 
 The script reads `[package].version` from `Cargo.toml` using
-`scripts/package_version.py`, displays the current commit, creates an annotated
-`v<version>` tag on that commit, and pushes the tag to `origin`.
+`scripts/package_version.py`, displays the current commit, creates
+a GPG-signed annotated `v<version>` tag, verifies it using
+`scripts/verify-release.sh`, and pushes the tag to `origin`.
+Local verification uses your GPG keyring. If tag verification fails after
+creation, the local tag remains; nothing is pushed.
 For example, version `0.1.0` produces tag `v0.1.0`.
 
 **The script pushes immediately, without a confirmation prompt.** It does not
@@ -60,8 +71,9 @@ You need permission to create tags matching the repository's `v*` ruleset.
 
 A new `v*` tag push triggers `.github/workflows/ci.yml`:
 
-1. Verify that the tag exactly matches `v` plus the `Cargo.toml` package version.
-   A mismatch fails CI and prevents the release build.
+1. Verify the GPG signature on the tag, then verify that the tag
+   exactly matches `v` plus the `Cargo.toml` package version. A failed check
+   prevents the release build. PR label runs skip these release-only checks.
 2. Run lint checks and tests using `containers/dev.Containerfile`.
 3. Call `.github/workflows/release.yml` to build packages using
    `containers/build.Containerfile` on native amd64 and arm64 runners.
