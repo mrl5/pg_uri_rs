@@ -34,5 +34,7 @@ RUN chown "${USERNAME}" \
 USER $USERNAME
 WORKDIR /home/$USERNAME
 ENV LANG=C.UTF-8
+ENV CARGO_HOME="/home/${USERNAME}/.cargo"
+ENV PATH="${CARGO_HOME}/bin:${PATH}"
 RUN cargo install --locked --version 0.20.1 cargo-pgrx \
     && cargo pgrx init --pg19 "$(command -v pg_config)"
