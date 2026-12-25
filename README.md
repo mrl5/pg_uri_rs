@@ -10,15 +10,102 @@ plain `text` for storing URIs include:
 **All functions are [parallel safe](https://www.postgresql.org/docs/current/parallel-safety.html)**
 
 ## How to install?
-Build with:
+
+### Standalone
+Build for your Debian distribution:
 ```console
-docker build -f ./containers/build.Containerfile --target artifacts \
-    --output type=local,dest=./artifacts .
+make release DISTRO=trixie
+# Or: make release DISTRO=bookworm
 ```
-And then install `.deb` file. Example for PostgreSQL 19:
+Packages are exported under `artifacts/<distro>/<arch>/pg<major>/`.
+For example, install the local Trixie build for PostgreSQL 19:
 ```console
-sudo apt install ./postgresql-19-pg-uri-rs_*_amd64.deb
+sudo apt install ./artifacts/trixie/amd64/pg19/*.deb
 ```
+
+Release assets include the distribution in their filenames:
+`<package>_<version>_<distro>_<arch>.deb`. Select the package matching your system.
+
+Releases also include `<package>_<version>_<distro>_<arch>.tar.gz` archives
+containing the precompiled `.so`, extension control and SQL files under `usr/`,
+and `LICENSE`. Download the archive matching your PostgreSQL major, Debian
+distribution, and CPU architecture, then extract it into a staging directory:
+
+```console
+mkdir -p pg-uri-artifacts
+tar -xzf postgresql-19-pg-uri-rs_VERSION_trixie_amd64.tar.gz -C pg-uri-artifacts
+```
+
+Replace `VERSION` with the release version. Do not extract directly into `/`.
+The build container also exports unpacked extension files alongside each `.deb`.
+You can install these without using a Debian package manager, provided the
+binaries are compatible with the target system. Archives do not make binaries
+portable to arbitrary distributions; rebuild for incompatible libc or library
+requirements.
+
+Use `DISTRO=bookworm` and a matching output directory for Bookworm. The output
+for each PostgreSQL major contains:
+```text
+artifacts/<distro>/<arch>/pg<major>/
+├── postgresql-<major>-pg-uri-rs_<version>_<arch>.deb
+└── usr/
+    ├── lib/postgresql/<major>/lib/pg_uri_rs.so
+    └── share/postgresql/<major>/extension/
+        ├── pg_uri_rs.control
+        └── pg_uri_rs--<version>.sql
+```
+On the target host, use the target PostgreSQL installation's `pg_config` to
+locate its directories rather than assuming Debian paths.
+
+### CloudNativePG ImageVolume extension
+
+Images support Debian Trixie and Bookworm, PostgreSQL 18 and 19, and amd64/arm64.
+Tags follow `<version>-<postgres-major>-<distro>`. Match the distribution and
+PostgreSQL major to your operand image. The cluster also needs Kubernetes
+ImageVolume support and a compatible CloudNativePG version; see the
+[CNPG requirements](https://cloudnative-pg.io/docs/1.31/imagevolume_extensions/#requirements).
+
+For example, replace `VERSION` below with a published extension version.
+For Bookworm, replace `trixie` with `bookworm` in both image references:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: uri-cluster
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
+  storage:
+    size: 1Gi
+  postgresql:
+    extensions:
+      - name: pg-uri-rs
+        image:
+          reference: ghcr.io/mrl5/pg_uri_rs:VERSION-18-trixie
+```
+
+Enable the extension in a database owned by an existing role:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: uri-app
+spec:
+  name: app
+  owner: app
+  cluster:
+    name: uri-cluster
+  extensions:
+    - name: pg_uri_rs
+      version: "VERSION"
+```
+
+The image contains `/lib`, `/share/extension`, and `/licenses`. It is mounted
+read-only by CNPG, not run as a PostgreSQL server. Builds smoke-test extension
+creation and its SQL version against the matching CNPG image; full Kubernetes
+E2E validation remains separate.
 
 ## Port of original `pguri` extension
 

@@ -1,5 +1,6 @@
 # base
-FROM docker.io/library/rust:trixie AS builder-base
+ARG DISTRO=trixie
+FROM docker.io/library/rust:${DISTRO} AS builder-base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-common \
     && echo | /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh \

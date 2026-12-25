@@ -1,0 +1,101 @@
+name: CNPG extension images
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [18, 19]
+        distro: [trixie, bookworm]
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Checkout release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Fetch signed tag object
+        run: git fetch --force origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+
+      - name: Verify release
+        env:
+          GPG_PUBLIC_KEYS: ${{ vars.GPG_PUBLIC_KEYS }}
+        run: |
+          if [ -z "$GPG_PUBLIC_KEYS" ]; then
+            echo 'GPG_PUBLIC_KEYS repository variable is required' >&2
+            exit 1
+          fi
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/release-gnupg.XXXXXX")
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_PUBLIC_KEYS" | gpg --batch --import
+          bash scripts/verify-release.sh "$RELEASE_TAG"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          python3 scripts/verify_tag_version.py
+
+      - name: Download released packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PG_MAJOR: ${{ matrix.pg }}
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          version=$(python3 scripts/package_version.py)
+          for arch in amd64 arm64; do
+            gh release download "$RELEASE_TAG" --dir packages \
+              --pattern "postgresql-${PG_MAJOR}-pg-uri-rs_${version}_${DISTRO}_${arch}.deb"
+          done
+
+      - name: Set image metadata
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PG_MAJOR: ${{ matrix.pg }}
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          version=$(python3 scripts/package_version.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=ghcr.io/${REPOSITORY,,}:${version}-${PG_MAJOR}-${DISTRO}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build, smoke-test, and publish
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: containers/cnpg.Containerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            PG_MAJOR=${{ matrix.pg }}
+            DISTRO=${{ matrix.distro }}
+            EXT_VERSION=${{ steps.image.outputs.version }}
+          tags: ${{ steps.image.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.image.outputs.version }}
+            org.opencontainers.image.licenses=Apache-2.0
+          push: true

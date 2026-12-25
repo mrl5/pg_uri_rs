@@ -76,14 +76,18 @@ A new `v*` tag push triggers `.github/workflows/ci.yml`:
    prevents the release build. PR label runs skip these release-only checks.
 2. Run lint checks and tests using `containers/dev.Containerfile`.
 3. Call `.github/workflows/release.yml` to build packages using
-   `containers/build.Containerfile` on native amd64 and arm64 runners.
+   `containers/build.Containerfile` on native amd64 and arm64 runners, compiling
+   separately for Debian Trixie and Bookworm.
 4. Generate release notes from Conventional Commits for the current tag using
    git-cliff and `cliff.toml`, then create a **draft prerelease** containing the
-   notes and `.deb` files for both architectures. Asset names include the package
-   name, version, and architecture.
+   notes, `.deb` files, and `.tar.gz` archives for both architectures. Asset names
+   include the package name, version, distribution, and architecture:
+   `<package>_<version>_<distro>_<arch>.{deb,tar.gz}`. Archives contain the unpacked
+   `usr/` tree and `LICENSE`, not the Debian package.
 
 Check the Actions run, then inspect the draft on the repository's Releases page.
-Confirm that the expected PostgreSQL packages exist for both architectures.
+Confirm that all eight packages and eight matching archives exist: PostgreSQL
+18/19 × Trixie/Bookworm × amd64/arm64. Both asset types have checksums in build logs.
 The workflow does not publish the draft automatically.
 
 When ready, review the generated release notes and publish the draft, keeping **pre-release**
@@ -91,6 +95,23 @@ enabled. Do not promote it to a stable release.
 
 If repository release immutability is enabled, publishing locks the release's
 assets and associated tag. Draft assets remain editable until publication.
+
+### CNPG extension images
+
+Manually publishing a release triggers `.github/workflows/cnpg.yml`. It
+verifies the signed tag, downloads the released amd64/arm64 `.deb` assets, and
+packages them against matching CNPG Trixie or Bookworm images. No Rust rebuild
+is performed. ImageVolume-layout smoke tests must pass before multi-architecture
+images are pushed to GHCR with tags `<version>-<postgres-major>-<distro>` for
+PostgreSQL 18/19 and both distributions.
+
+The workflow needs `GPG_PUBLIC_KEYS` and Actions permission to write packages.
+Make the GHCR package public if anonymous pulls are intended. Publication via
+`GITHUB_TOKEN` does not normally trigger another workflow; publish manually.
+Confirm the image workflow succeeds after publishing: release publication and
+registry publication are separate, and registry tags are not protected by GitHub
+release immutability. Full CNPG/Kubernetes E2E tests and dependency-license review
+are required before claiming production readiness or official catalog inclusion.
 
 ### Failed runs
 
