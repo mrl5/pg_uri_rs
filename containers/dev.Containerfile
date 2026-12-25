@@ -9,7 +9,7 @@ ENV PATH="/usr/lib/postgresql/19/bin:${PATH}"
 # https://github.com/pgcentralfoundation/pgrx#system-requirements
 RUN apt-get update && apt-get install -y \
     postgresql-19 postgresql-server-dev-19 \
-    git \
+    git sudo \
     clang llvm libclang-dev \
     build-essential libreadline-dev zlib1g-dev flex bison libxml2-dev libxslt-dev libssl-dev libxml2-utils xsltproc ccache pkg-config libicu-dev
 
@@ -25,6 +25,19 @@ RUN adduser \
     --shell "/bin/bash" \
     --uid "${USER_UID}" \
     "${USERNAME}"
+
+# Repair ownership after Dev Containers remaps the dev user's UID.
+RUN printf '%s\n' \
+        '#!/bin/sh' \
+        'set -eu' \
+        ': "${SUDO_UID:?Run through sudo}" "${SUDO_GID:?Run through sudo}"' \
+        'chown -Rh "$SUDO_UID:$SUDO_GID" /usr/lib/postgresql/19/lib /usr/share/postgresql/19/extension' \
+        > /usr/local/sbin/fix-pgrx-permissions \
+    && chmod 755 /usr/local/sbin/fix-pgrx-permissions \
+    && printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/fix-pgrx-permissions\n' "${USERNAME}" \
+        > /etc/sudoers.d/pgrx-permissions \
+    && chmod 440 /etc/sudoers.d/pgrx-permissions \
+    && visudo -cf /etc/sudoers.d/pgrx-permissions
 
 # Allow pgrx tests to install extensions into the packaged PostgreSQL instance.
 RUN chown "${USERNAME}" \
