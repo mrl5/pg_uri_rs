@@ -144,7 +144,9 @@ objective is to keep the API compatibility with `pguri` and to extend it with
 additional feature(s).
 
 ### Known regressions
-Regressions are documented in commit 56963b67, most notable are:
+Regressions are documented in [commit
+56963b6](https://github.com/mrl5/pg_uri_rs/commit/56963b67a69c4e93675c610e4b7d60b312bc9c48),
+most notable are:
 * different error messages
 ```diff
 -- error cases
