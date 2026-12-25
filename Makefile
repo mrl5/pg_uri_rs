@@ -25,6 +25,8 @@ lint-ci:
 	cargo fmt --all -- --check
 .PHONY: lint-ci
 
+DISTRO ?= trixie
+
 release:
-	docker build -f ./containers/build.Containerfile --target artifacts --output type=local,dest=./artifacts .
+	docker build -f ./containers/build.Containerfile --build-arg DISTRO=$(DISTRO) --target artifacts --output type=local,dest=./artifacts/$(DISTRO) .
 .PHONY: release

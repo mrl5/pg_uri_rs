@@ -13,6 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        distro: [trixie, bookworm]
+        arch: [amd64, arm64]
         include:
           - arch: amd64
             runner: ubuntu-24.04
@@ -24,19 +26,23 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build release packages
-        run: make release
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: make release DISTRO="$DISTRO"
 
-      - name: record artifact checksums
+      - name: Record .deb artifact checksums
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
-        run: find "artifacts/$EXPECTED_ARCH" -type f -name '*.deb' -exec sha256sum {} +
+          DISTRO: ${{ matrix.distro }}
+        run: find "artifacts/$DISTRO/$EXPECTED_ARCH" -type f -name '*.deb' -exec sha256sum {} +
 
-      - name: Prepare architecture-named packages
+      - name: Prepare release assets
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
+          DISTRO: ${{ matrix.distro }}
         run: |
           mkdir -p packages
-          mapfile -d '' packages < <(find "artifacts/$EXPECTED_ARCH" -type f -name '*.deb' -print0)
+          mapfile -d '' packages < <(find "artifacts/$DISTRO/$EXPECTED_ARCH" -type f -name '*.deb' -print0)
           if [ "${#packages[@]}" -eq 0 ]; then
             echo "No .deb packages found for $EXPECTED_ARCH" >&2
             exit 1
@@ -49,14 +55,22 @@ jobs:
             fi
             name=$(dpkg-deb --field "$package" Package)
             version=$(dpkg-deb --field "$package" Version)
-            cp "$package" "packages/${name}_${version}_${arch}.deb"
+            cp "$package" "packages/${name}_${version}_${DISTRO}_${arch}.deb"
+            tar -czf "packages/${name}_${version}_${DISTRO}_${arch}.tar.gz" \
+              -C "$(dirname "$package")" usr \
+              -C "$GITHUB_WORKSPACE" LICENSE
           done
+
+      - name: Record archive checksums
+        run: sha256sum packages/*.tar.gz
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: deb-${{ matrix.arch }}
-          path: packages/*.deb
+          name: release-assets-${{ matrix.distro }}-${{ matrix.arch }}
+          path: |
+            packages/*.deb
+            packages/*.tar.gz
           if-no-files-found: error
 
   release:
@@ -79,7 +93,7 @@ jobs:
       - name: Download packages
         uses: actions/download-artifact@v4
         with:
-          pattern: deb-*
+          pattern: release-assets-*
           path: artifacts
           merge-multiple: true
 
@@ -89,9 +103,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          mapfile -d '' packages < <(find artifacts -type f -name '*.deb' -print0)
+          mapfile -d '' packages < <(find artifacts -type f \( -name '*.deb' -o -name '*.tar.gz' \) -print0)
           if [ "${#packages[@]}" -eq 0 ]; then
-            echo "No .deb packages found" >&2
+            echo "No release assets found" >&2
             exit 1
           fi
           gh release create "$RELEASE_TAG" "${packages[@]}" \
