@@ -174,13 +174,13 @@ Other functions:
 
 ## How to install?
 
-* prebuilt `.deb` artifacts from [GitHub
-  Releases](https://github.com/mrl5/pg_uri_rs/releases) for standalone
-  installations
-* [CNPG Image Volume
+* for standalone installations use prebuilt `.deb` artifacts from [GitHub
+  Releases](https://github.com/mrl5/pg_uri_rs/releases)
+* for [CloudNativePG](https://cloudnative-pg.github.io/) cluster running in
+  Kubernetes use [CNPG Image Volume
   Extension](https://cloudnative-pg.io/documentation/current/imagevolume_extensions)
-  container [for
-  Kubernetes](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs).
+  available at
+  [GHCR](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs)
 
 Make sure to select the PostgreSQL major version, Debian distribution (Trixie
 or Bookworm), and CPU architecture (amd64 or arm64) matching your system.
