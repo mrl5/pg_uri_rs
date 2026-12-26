@@ -105,13 +105,13 @@ is performed. ImageVolume-layout smoke tests must pass before multi-architecture
 images are pushed to GHCR with tags `<version>-<postgres-major>-<distro>` for
 PostgreSQL 18/19 and both distributions.
 
-The workflow needs `GPG_PUBLIC_KEYS` and Actions permission to write packages.
-Make the GHCR package public if anonymous pulls are intended. Publication via
-`GITHUB_TOKEN` does not normally trigger another workflow; publish manually.
-Confirm the image workflow succeeds after publishing: release publication and
-registry publication are separate, and registry tags are not protected by GitHub
-release immutability. Full CNPG/Kubernetes E2E tests and dependency-license review
-are required before claiming production readiness or official catalog inclusion.
+Publication via `GITHUB_TOKEN` does not normally trigger another workflow;
+publish manually. Confirm the image workflow succeeds after publishing: release
+publication and [registry
+publication](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs) are
+separate, and registry tags are not protected by GitHub release immutability.
+Full CNPG/Kubernetes E2E tests and dependency-license review are required
+before claiming production readiness or official catalog inclusion.
 
 ### Failed runs
 
