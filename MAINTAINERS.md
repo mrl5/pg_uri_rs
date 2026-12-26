@@ -2,7 +2,7 @@
 
 | Maintainer | Responsibilities |
 | --- | --- |
-| [@mrl5](https://github.com/mrl5) | Reviews, releases, and project direction |
+| [@mrl5](https://github.com/mrl5) | Reviews, releases, vulnerability management and project direction |
 
 For general questions, use GitHub issues. For security reports, follow
 [SECURITY.md](SECURITY.md).
