@@ -16,5 +16,5 @@ Include the following information where available:
 - Steps to reproduce the issue, including a minimal example.
 - Relevant logs or configuration, with secrets and personal data removed.
 
-Please coordinate public disclosure with the maintainers so a fix can be
-prepared and users can be informed.
+Please coordinate public disclosure with the [maintainers](./MAINTAINERS.md) so
+a fix can be prepared and users can be informed.
