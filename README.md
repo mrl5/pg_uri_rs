@@ -191,7 +191,7 @@ Download `<package>_<version>_<distro>_<arch>.deb` from the release assets.
 For example, install the Trixie package for PostgreSQL 19 on amd64:
 
 ```console
-sudo apt install ./postgresql-19-pg-uri-rs_0.2.1_trixie_amd64.deb
+sudo apt install ./postgresql-19-pg-uri-rs_0.2.2_trixie_amd64.deb
 ```
 
 Connect to the intended database with sufficient privileges and run:
@@ -209,7 +209,7 @@ major to your operand image. The cluster also needs Kubernetes ImageVolume
 support and a compatible CloudNativePG version; see the [CNPG
 requirements](https://cloudnative-pg.io/documentation/current/imagevolume_extensions/#requirements).
 
-The following example uses extension version `0.2.1`.
+The following example uses extension version `0.2.2`.
 For Bookworm, replace `trixie` with `bookworm` in both image references:
 
 ```yaml
@@ -226,7 +226,7 @@ spec:
     extensions:
       - name: pg-uri-rs
         image:
-          reference: ghcr.io/mrl5/pg_uri_rs:0.2.1-18-trixie
+          reference: ghcr.io/mrl5/pg_uri_rs:0.2.2-18-trixie
 ```
 
 Enable the extension in a database owned by an existing role:
@@ -243,7 +243,7 @@ spec:
     name: uri-cluster
   extensions:
     - name: pg_uri_rs
-      version: "0.2.1"
+      version: "0.2.2"
 ```
 
 The image contains `/lib`, `/share/extension`, and `/licenses`. It is mounted
@@ -254,7 +254,7 @@ read-only by CNPG, not run as a PostgreSQL server.
 After installing the new package, update the extension in each database:
 
 ```sql
-ALTER EXTENSION pg_uri_rs UPDATE TO '0.2.1';
+ALTER EXTENSION pg_uri_rs UPDATE;
 ```
 
 For CNPG-managed installations, update the extension image reference in the
