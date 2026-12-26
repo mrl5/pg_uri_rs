@@ -1,0 +1,2 @@
+-- No SQL object changes between 0.2.0 and 0.2.1.
+-- This path allows existing installations to advance their extension version.
