@@ -4,7 +4,7 @@ use pgrx::prelude::*;
 
 /// Applies percent encoding, which replaces reserved characters with the `%`` escape character
 /// followed by a byte value as two hexadecimal digits.
-#[pg_extern(parallel_safe, stable)]
+#[pg_extern(parallel_safe, immutable)]
 fn uri_escape(
     original: &str,
     space_to_plus: default!(bool, false),
@@ -26,7 +26,7 @@ fn uri_escape(
 }
 
 /// Decodes all percent-encodings in the text.
-#[pg_extern(parallel_safe, stable)]
+#[pg_extern(parallel_safe, immutable)]
 fn uri_unescape(
     original: &str,
     plus_to_space: default!(bool, false),
