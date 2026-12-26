@@ -1,0 +1,202 @@
+\pset null _null_
+SET client_min_messages = warning;
+\x on
+\df+ uri_normalize
+List of functions
+-[ RECORD 1 ]-------+----------------------
+Schema              | public
+Name                | uri_normalize
+Result data type    | uri
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_normalize_wrapper
+Description         | _null_
+
+\df+ uri_scheme
+List of functions
+-[ RECORD 1 ]-------+-------------------
+Schema              | public
+Name                | uri_scheme
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_scheme_wrapper
+Description         | _null_
+
+\df+ uri_userinfo
+List of functions
+-[ RECORD 1 ]-------+---------------------
+Schema              | public
+Name                | uri_userinfo
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_userinfo_wrapper
+Description         | _null_
+
+\df+ uri_host
+List of functions
+-[ RECORD 1 ]-------+-----------------
+Schema              | public
+Name                | uri_host
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_host_wrapper
+Description         | _null_
+
+\df+ uri_host_inet
+List of functions
+-[ RECORD 1 ]-------+----------------------
+Schema              | public
+Name                | uri_host_inet
+Result data type    | inet
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_host_inet_wrapper
+Description         | _null_
+
+\df+ uri_port
+List of functions
+-[ RECORD 1 ]-------+-----------------
+Schema              | public
+Name                | uri_port
+Result data type    | integer
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_port_wrapper
+Description         | _null_
+
+\df+ uri_path
+List of functions
+-[ RECORD 1 ]-------+-----------------
+Schema              | public
+Name                | uri_path
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_path_wrapper
+Description         | _null_
+
+\df+ uri_path_array
+List of functions
+-[ RECORD 1 ]-------+-----------------------
+Schema              | public
+Name                | uri_path_array
+Result data type    | text[]
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_path_array_wrapper
+Description         | _null_
+
+\df+ uri_query
+List of functions
+-[ RECORD 1 ]-------+------------------
+Schema              | public
+Name                | uri_query
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_query_wrapper
+Description         | _null_
+
+\df+ uri_query_json
+List of functions
+-[ RECORD 1 ]-------+-----------------------
+Schema              | public
+Name                | uri_query_json
+Result data type    | jsonb
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_query_json_wrapper
+Description         | _null_
+
+\df+ uri_fragment
+List of functions
+-[ RECORD 1 ]-------+---------------------
+Schema              | public
+Name                | uri_fragment
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_fragment_wrapper
+Description         | _null_
+
+\x off
