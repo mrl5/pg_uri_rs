@@ -41,171 +41,9 @@ By creating `pg_uri_rs` in Rust we get couple benefits over original `pguri` lik
 * by hooking into crates.io ecosystem we can easily extend features beyond
   original `pguri` ones
 
-## How to install?
-
-Use prebuilt `.deb` artifacts from [GitHub
-Releases](https://github.com/mrl5/pg_uri_rs/releases) for standalone
-installations, or the [CNPG Image Volume
-Extension](https://cloudnative-pg.io/documentation/current/imagevolume_extensions)
-container [images for
-Kubernetes](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs). Select
-the PostgreSQL major, Debian distribution (Trixie or Bookworm), and CPU
-architecture (amd64 or arm64) matching your system.
-
-### Debian packages
-
-Download `<package>_<version>_<distro>_<arch>.deb` from the release assets.
-For example, install the Trixie package for PostgreSQL 19 on amd64:
-
-```console
-sudo apt install ./postgresql-19-pg-uri-rs_0.2.0_trixie_amd64.deb
-```
-
-Connect to the intended database with sufficient privileges and run:
-
-```sql
-CREATE EXTENSION pg_uri_rs;
-```
-
-### CloudNativePG ImageVolume extension
-
-[Images](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs) support
-Debian Trixie and Bookworm, PostgreSQL 18 and 19, and amd64/arm64. Tags follow
-`<version>-<postgres-major>-<distro>`. Match the distribution and PostgreSQL
-major to your operand image. The cluster also needs Kubernetes ImageVolume
-support and a compatible CloudNativePG version; see the [CNPG
-requirements](https://cloudnative-pg.io/documentation/current/imagevolume_extensions/#requirements).
-
-The following example uses extension version `0.2.0`.
-For Bookworm, replace `trixie` with `bookworm` in both image references:
-
-```yaml
-apiVersion: postgresql.cnpg.io/v1
-kind: Cluster
-metadata:
-  name: uri-cluster
-spec:
-  instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
-  storage:
-    size: 1Gi
-  postgresql:
-    extensions:
-      - name: pg-uri-rs
-        image:
-          reference: ghcr.io/mrl5/pg_uri_rs:0.2.0-18-trixie
-```
-
-Enable the extension in a database owned by an existing role:
-
-```yaml
-apiVersion: postgresql.cnpg.io/v1
-kind: Database
-metadata:
-  name: uri-app
-spec:
-  name: app
-  owner: app
-  cluster:
-    name: uri-cluster
-  extensions:
-    - name: pg_uri_rs
-      version: "0.2.0"
-```
-
-The image contains `/lib`, `/share/extension`, and `/licenses`. It is mounted
-read-only by CNPG, not run as a PostgreSQL server.
-
-### Upgrading an existing installation
-
-After installing the new package, update the extension in each database:
-
-```sql
-ALTER EXTENSION pg_uri_rs UPDATE TO '0.2.0';
-```
-
-For CNPG-managed installations, update the extension image reference in the
-`Cluster` and the extension `version` in the `Database` resource to matching
-versions. CNPG applies the extension update.
-
-## Building from source
-
-Use Docker and the supplied Makefile target to build for your Debian distribution:
-
-```console
-make release DISTRO=trixie
-# Or: make release DISTRO=bookworm
-```
-
-This uses `containers/build.Containerfile` to compile for PostgreSQL 18 and 19.
-The build exports `.deb` packages and unpacked extension files under
-`artifacts/<distro>/<arch>/pg<major>/`:
-
-```text
-artifacts/<distro>/<arch>/pg<major>/
-├── postgresql-<major>-pg-uri-rs_<version>_<arch>.deb
-└── usr/
-    ├── lib/postgresql/<major>/lib/pg_uri_rs.so
-    └── share/postgresql/<major>/extension/
-        ├── pg_uri_rs.control
-        └── pg_uri_rs--<version>.sql
-```
-
-For example, install a local Trixie build for PostgreSQL 19:
-
-```console
-sudo apt install ./artifacts/trixie/amd64/pg19/*.deb
-```
-
-For other distributions, adapt the builder's base image and dependencies, then
-rebuild and test against the target PostgreSQL installation.
-
-## Why Apache-2.0 license?
-
-Because of requirements specified in
-[https://github.com/cloudnative-pg/postgres-extensions-containers/blob/main/README.md#extension-requirements](https://github.com/cloudnative-pg/postgres-extensions-containers/blob/f111f59c3d57fe2c14eb03e9374da0f38f88c61b/README.md#extension-requirements):
-> Every component in an extension image must be covered by a license on the
-> CNCF Allowlist License Policy, which includes Apache-2.0, MIT, and the
-> PostgreSQL License.
-
-... as well as in
-[https://github.com/cncf/foundation/blob/main/policies-guidance/allowed-third-party-license-policy.md#cncf-allowlist-license-policy](https://github.com/cncf/foundation/blob/35a1370c153f425c3ad51e1504c589c295c8af7a/policies-guidance/allowed-third-party-license-policy.md#cncf-allowlist-license-policy)
-> A third-party component under a non-Apache 2.0 license is deemed
-> automatically approved by the Governing Board for inclusion in a CNCF
-> codebase as an exception to the CNCF Intellectual Property Policy, if all of
-> the following apply: (...)
-
-## Supported PostgreSQL versions
-
-As per https://cloudnative-pg.io/documentation/current/imagevolume_extensions/
-> PostgreSQL 18 or later: Required for `extension_control_path` support.
-
-Officially supported versions are:
-* 18
-* 19
-
-But you can try to build the extension for older versions as well by changing
-`Cargo.toml` like this:
-```diff
---- a/Cargo.toml
-+++ b/Cargo.toml
-@@ -8,6 +8,7 @@ crate-type = ["cdylib"]
-
- [features]
- default = ["pg19"]
-+pg17 = ["pgrx/pg17", "pgrx-tests/pg17" ]
- pg18 = ["pgrx/pg18", "pgrx-tests/pg18" ]
- pg19 = ["pgrx/pg19", "pgrx-tests/pg19" ]
- pg_test = []
-```
-
-and extending
-[containers/build.Containerfile](./containers/build.Containerfile)
-accordingly.
-
 ## Usage
 This module provides a data type `uri` that you can use like a normal
-type.  For example:
+type. For example:
 
 ```sql
 CREATE TABLE links (
@@ -334,7 +172,154 @@ Other functions:
     (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
     raises an error.
 
-### Parallel safety
+## How to install?
+
+Use prebuilt `.deb` artifacts from [GitHub
+Releases](https://github.com/mrl5/pg_uri_rs/releases) for standalone
+installations, or the [CNPG Image Volume
+Extension](https://cloudnative-pg.io/documentation/current/imagevolume_extensions)
+container [images for
+Kubernetes](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs). Select
+the PostgreSQL major, Debian distribution (Trixie or Bookworm), and CPU
+architecture (amd64 or arm64) matching your system.
+
+### Debian packages
+
+Download `<package>_<version>_<distro>_<arch>.deb` from the release assets.
+For example, install the Trixie package for PostgreSQL 19 on amd64:
+
+```console
+sudo apt install ./postgresql-19-pg-uri-rs_0.2.0_trixie_amd64.deb
+```
+
+Connect to the intended database with sufficient privileges and run:
+
+```sql
+CREATE EXTENSION pg_uri_rs;
+```
+
+### CloudNativePG ImageVolume extension
+
+[Images](https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs) support
+Debian Trixie and Bookworm, PostgreSQL 18 and 19, and amd64/arm64. Tags follow
+`<version>-<postgres-major>-<distro>`. Match the distribution and PostgreSQL
+major to your operand image. The cluster also needs Kubernetes ImageVolume
+support and a compatible CloudNativePG version; see the [CNPG
+requirements](https://cloudnative-pg.io/documentation/current/imagevolume_extensions/#requirements).
+
+The following example uses extension version `0.2.0`.
+For Bookworm, replace `trixie` with `bookworm` in both image references:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: uri-cluster
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
+  storage:
+    size: 1Gi
+  postgresql:
+    extensions:
+      - name: pg-uri-rs
+        image:
+          reference: ghcr.io/mrl5/pg_uri_rs:0.2.0-18-trixie
+```
+
+Enable the extension in a database owned by an existing role:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: uri-app
+spec:
+  name: app
+  owner: app
+  cluster:
+    name: uri-cluster
+  extensions:
+    - name: pg_uri_rs
+      version: "0.2.0"
+```
+
+The image contains `/lib`, `/share/extension`, and `/licenses`. It is mounted
+read-only by CNPG, not run as a PostgreSQL server.
+
+### Upgrading an existing installation
+
+After installing the new package, update the extension in each database:
+
+```sql
+ALTER EXTENSION pg_uri_rs UPDATE TO '0.2.0';
+```
+
+For CNPG-managed installations, update the extension image reference in the
+`Cluster` and the extension `version` in the `Database` resource to matching
+versions. CNPG applies the extension update.
+
+## Building from source
+
+Use Docker and the supplied Makefile target to build for your Debian distribution:
+
+```console
+make release DISTRO=trixie
+# Or: make release DISTRO=bookworm
+```
+
+This uses `containers/build.Containerfile` to compile for PostgreSQL 18 and 19.
+The build exports `.deb` packages and unpacked extension files under
+`artifacts/<distro>/<arch>/pg<major>/`:
+
+```text
+artifacts/<distro>/<arch>/pg<major>/
+├── postgresql-<major>-pg-uri-rs_<version>_<arch>.deb
+└── usr/
+    ├── lib/postgresql/<major>/lib/pg_uri_rs.so
+    └── share/postgresql/<major>/extension/
+        ├── pg_uri_rs.control
+        └── pg_uri_rs--<version>.sql
+```
+
+For example, install a local Trixie build for PostgreSQL 19:
+
+```console
+sudo apt install ./artifacts/trixie/amd64/pg19/*.deb
+```
+
+For other distributions, adapt the builder's base image and dependencies, then
+rebuild and test against the target PostgreSQL installation.
+
+## Supported PostgreSQL versions
+
+As per https://cloudnative-pg.io/documentation/current/imagevolume_extensions/
+> PostgreSQL 18 or later: Required for `extension_control_path` support.
+
+Officially supported versions are:
+* 18
+* 19
+
+But you can try to build the extension for older versions as well by changing
+`Cargo.toml` like this:
+```diff
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -8,6 +8,7 @@ crate-type = ["cdylib"]
+
+ [features]
+ default = ["pg19"]
++pg17 = ["pgrx/pg17", "pgrx-tests/pg17" ]
+ pg18 = ["pgrx/pg18", "pgrx-tests/pg18" ]
+ pg19 = ["pgrx/pg19", "pgrx-tests/pg19" ]
+ pg_test = []
+```
+
+and extending
+[containers/build.Containerfile](./containers/build.Containerfile)
+accordingly.
+
+## Parallel safety
 
 The classifications below follow the handwritten implementations: operations use
 input values and worker-local memory without database writes, external I/O, or
@@ -418,3 +403,18 @@ most notable are:
 +uri_host       | [1080::8:800:200C:417A]
  uri_host_inet  | 1080::8:800:200c:417a
 ```
+
+## Why Apache-2.0 license?
+
+Because of requirements specified in
+[https://github.com/cloudnative-pg/postgres-extensions-containers/blob/main/README.md#extension-requirements](https://github.com/cloudnative-pg/postgres-extensions-containers/blob/f111f59c3d57fe2c14eb03e9374da0f38f88c61b/README.md#extension-requirements):
+> Every component in an extension image must be covered by a license on the
+> CNCF Allowlist License Policy, which includes Apache-2.0, MIT, and the
+> PostgreSQL License.
+
+... as well as in
+[https://github.com/cncf/foundation/blob/main/policies-guidance/allowed-third-party-license-policy.md#cncf-allowlist-license-policy](https://github.com/cncf/foundation/blob/35a1370c153f425c3ad51e1504c589c295c8af7a/policies-guidance/allowed-third-party-license-policy.md#cncf-allowlist-license-policy)
+> A third-party component under a non-Apache 2.0 license is deemed
+> automatically approved by the Governing Board for inclusion in a CNCF
+> codebase as an exception to the CNCF Intellectual Property Policy, if all of
+> the following apply: (...)
