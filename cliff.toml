@@ -16,6 +16,31 @@ body = """
 ### Detailed diff
 https://github.com/mrl5/pg_uri_rs/compare/{{ previous.version }}...{{ version }}
 {% endif %}
+
+## 🐘 [CNPG Image Volume Extension for Kubernetes](https://cloudnative-pg.io/documentation/current/imagevolume_extensions) ☸️
+
+Registry available at https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs
+```
+# for PostgreSQL 19
+ghcr.io/mrl5/pg_uri_rs:{{ version | trim_start_matches(pat="v") }}-19-trixie
+ghcr.io/mrl5/pg_uri_rs:{{ version | trim_start_matches(pat="v") }}-19-bookworm
+
+# for PostgreSQL 18
+ghcr.io/mrl5/pg_uri_rs:{{ version | trim_start_matches(pat="v") }}-18-trixie
+ghcr.io/mrl5/pg_uri_rs:{{ version | trim_start_matches(pat="v") }}-18-bookworm
+```
+
+{%- if github -%}
+{% if github.contributors | filter(attribute="is_first_time", value=true) | length != 0 %}
+  ## ❤️ New Contributors
+{% endif %}\
+{% for contributor in github.contributors | filter(attribute="is_first_time", value=true) %}
+  * @{{ contributor.username }} made their first contribution
+    {%- if contributor.pr_number %} in \
+      [#{{ contributor.pr_number }}]({{ self::remote_url() }}/pull/{{ contributor.pr_number }}) \
+    {%- endif %}
+{%- endfor -%}
+{%- endif %}
 """
 trim = true
 
