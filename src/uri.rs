@@ -1,6 +1,7 @@
 use crate::errors::error_code;
 use fluent_uri::component::Host;
 use fluent_uri::UriRef;
+use percent_encoding::percent_decode_str;
 use pgrx::prelude::*;
 use pgrx::Inet;
 use pgrx::{InOutFuncs, StringInfo};
@@ -139,6 +140,50 @@ fn uri_path_array(uri: Uri) -> Vec<String> {
 #[pg_extern(parallel_safe, stable)]
 fn uri_query(uri: Uri) -> Option<String> {
     uri.value.query().map(|x| x.as_str().to_string())
+}
+
+/// Parses query parameters as JSONB, preserving repeated keys as ordered arrays.
+#[pg_extern(parallel_safe, stable)]
+fn uri_query_json(uri: Uri) -> Option<pgrx::JsonB> {
+    let query = uri.value.query()?;
+    let mut object = serde_json::Map::new();
+
+    for parameter in query.as_str().split('&').filter(|part| !part.is_empty()) {
+        let (key, value) = match parameter.split_once('=') {
+            Some((key, value)) => (
+                decode_query_component(key),
+                serde_json::Value::String(decode_query_component(value)),
+            ),
+            None => (decode_query_component(parameter), serde_json::Value::Null),
+        };
+        match object.entry(key) {
+            serde_json::map::Entry::Vacant(entry) => {
+                entry.insert(value);
+            }
+            serde_json::map::Entry::Occupied(mut entry) => match entry.get_mut() {
+                serde_json::Value::Array(values) => values.push(value),
+                previous => {
+                    let first = std::mem::replace(previous, serde_json::Value::Null);
+                    *previous = serde_json::Value::Array(vec![first, value]);
+                }
+            },
+        }
+    }
+
+    Some(pgrx::JsonB(serde_json::Value::Object(object)))
+}
+
+fn decode_query_component(component: &str) -> String {
+    percent_decode_str(component)
+        .decode_utf8()
+        .unwrap_or_else(|e| {
+            error_code!(
+                PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
+                "decoded query component isn't valid UTF-8",
+                e.to_string()
+            )
+        })
+        .into_owned()
 }
 
 /// Returns the optional fragment component.
@@ -366,6 +411,61 @@ mod tests {
         let v = Spi::get_one::<String>("SELECT uri_query('http://a.com?b&c=d'::uri)")
             .expect("query should return a value");
         assert_eq!(v, Some("b&c=d".to_string()), "multi params");
+    }
+
+    #[pg_test]
+    fn uri_query_json_parameters() {
+        let cases = [
+            ("http://a.com?", serde_json::json!({})),
+            (
+                "http://a.com?a=1&b=two&flag&empty=",
+                serde_json::json!({"a": "1", "b": "two", "flag": null, "empty": ""}),
+            ),
+            (
+                "http://a.com?a=1&a=2&a&a=",
+                serde_json::json!({"a": ["1", "2", null, ""]}),
+            ),
+            (
+                "http://a.com?%61=one&a=two&x%26y=%3D%26&plus=a+b&utf8=%C3%A9",
+                serde_json::json!({"a": ["one", "two"], "x&y": "=&", "plus": "a+b", "utf8": "é"}),
+            ),
+            (
+                "http://a.com?&&=value&&a=x=y&bool=true&object=%7B%7D#ignored",
+                serde_json::json!({"": "value", "a": "x=y", "bool": "true", "object": "{}"}),
+            ),
+        ];
+        for (uri, expected) in cases {
+            let sql = format!("SELECT uri_query_json('{uri}'::uri)");
+            let result = Spi::get_one::<pgrx::JsonB>(&sql)
+                .expect("query should succeed")
+                .expect("query should return JSONB");
+            assert_eq!(result.0, expected, "query: {uri}");
+        }
+    }
+
+    #[pg_test]
+    fn uri_query_json_nulls() {
+        for query in [
+            "SELECT uri_query_json('http://a.com'::uri)",
+            "SELECT uri_query_json(NULL::uri)",
+        ] {
+            assert!(Spi::get_one::<pgrx::JsonB>(query)
+                .expect("query should succeed")
+                .is_none());
+        }
+    }
+
+    #[pg_test]
+    fn uri_query_json_rejects_invalid_utf8() {
+        for uri in ["http://a.com?key=%FF", "http://a.com?%FF=value"] {
+            let rejected = PgTryBuilder::new(|| {
+                Spi::run(&format!("SELECT uri_query_json('{uri}'::uri)")).unwrap();
+                false
+            })
+            .catch_others(|_| true)
+            .execute();
+            assert!(rejected, "invalid decoded UTF-8 should be rejected");
+        }
     }
 
     #[pg_test]
