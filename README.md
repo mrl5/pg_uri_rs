@@ -7,7 +7,7 @@ plain `text` for storing URIs include:
 * functions for extracting URI components
 * human-friendly sorting
 
-**All functions are [parallel safe](https://www.postgresql.org/docs/current/parallel-safety.html)**
+**All functions are [parallel safe](https://www.postgresql.org/docs/current/parallel-safety.html).**
 
 ## How to install?
 
@@ -22,37 +22,14 @@ Download `<package>_<version>_<distro>_<arch>.deb` from the release assets.
 For example, install the Trixie package for PostgreSQL 19 on amd64:
 
 ```console
-sudo apt install ./postgresql-19-pg-uri-rs_VERSION_trixie_amd64.deb
+sudo apt install ./postgresql-19-pg-uri-rs_0.1.0_trixie_amd64.deb
 ```
 
-Replace `VERSION` with the release version. Then connect to the intended database
-with sufficient privileges and run:
+Connect to the intended database with sufficient privileges and run:
 
 ```sql
 CREATE EXTENSION pg_uri_rs;
 ```
-
-### Precompiled artifact archives
-
-Releases also include `<package>_<version>_<distro>_<arch>.tar.gz` archives
-containing the precompiled `.so`, extension control and SQL files under `usr/`,
-and `LICENSE`. Download the archive matching your PostgreSQL major, Debian
-distribution, and CPU architecture, then extract it into a staging directory:
-
-```console
-mkdir -p pg-uri-artifacts
-tar -xzf postgresql-19-pg-uri-rs_VERSION_trixie_amd64.tar.gz -C pg-uri-artifacts
-```
-
-Replace `VERSION` with the release version. Do not extract directly into `/`.
-Use the target PostgreSQL installation's `pg_config --pkglibdir` and
-`pg_config --sharedir` to locate its library and extension directories rather
-than assuming Debian paths. Install the extracted `.so`, control, and SQL files
-there, then run `CREATE EXTENSION pg_uri_rs` in the intended database.
-
-Archives do not make binaries portable to arbitrary distributions; rebuild for
-incompatible libc or library requirements. Manual installations are not tracked
-by the host package manager.
 
 ### CloudNativePG ImageVolume extension
 
@@ -62,7 +39,7 @@ PostgreSQL major to your operand image. The cluster also needs Kubernetes
 ImageVolume support and a compatible CloudNativePG version; see the
 [CNPG requirements](https://cloudnative-pg.io/docs/1.31/imagevolume_extensions/#requirements).
 
-For example, replace `VERSION` below with a published extension version.
+The following example uses extension version `0.1.0`.
 For Bookworm, replace `trixie` with `bookworm` in both image references:
 
 ```yaml
@@ -79,7 +56,7 @@ spec:
     extensions:
       - name: pg-uri-rs
         image:
-          reference: ghcr.io/mrl5/pg_uri_rs:VERSION-18-trixie
+          reference: ghcr.io/mrl5/pg_uri_rs:0.1.0-18-trixie
 ```
 
 Enable the extension in a database owned by an existing role:
@@ -96,7 +73,7 @@ spec:
     name: uri-cluster
   extensions:
     - name: pg_uri_rs
-      version: "VERSION"
+      version: "0.1.0"
 ```
 
 The image contains `/lib`, `/share/extension`, and `/licenses`. It is mounted
