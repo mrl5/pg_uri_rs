@@ -1,13 +1,21 @@
 [changelog]
 header = "# Changelog\n\n"
 body = """
-## {{ version | default(value="Unreleased") }}
+{% if previous.version %}
+## Changes since {{ previous.version }}
+{% else %}
+## Initial release
+{% endif %}
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group }}
 {% for commit in commits %}
 - {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message }}
 {% endfor %}
 {% endfor %}
+{% if previous.version and version %}
+### Detailed diff
+https://github.com/mrl5/pg_uri_rs/compare/{{ previous.version }}...{{ version }}
+{% endif %}
 """
 trim = true
 
