@@ -321,11 +321,13 @@ accordingly.
 
 ## Parallel safety
 
-The classifications below follow the handwritten implementations: operations use
-input values and worker-local memory without database writes, external I/O, or
-leader-only resources. They assume worker-compatible behavior from dependencies
-and pgrx wrappers/type conversions; this is a code-level rationale, not a formal
-proof or a record of parallel-worker execution tests.
+These functions work on their inputs without changing the database, accessing
+external services, or relying on state available only to the query leader.
+The table explains why each can run in a parallel worker.
+
+> [!IMPORTANT]
+> Dependencies and pgrx conversions are **ASSUMED** to be safe too. Those paths
+> and actual worker execution have not been tested as part of this review.
 
 | Function | Classification | Rationale |
 | --- | --- | --- |
@@ -344,6 +346,8 @@ proof or a record of parallel-worker execution tests.
 | `uri_unescape` | SAFE | Decodes and transforms local strings; SQL error reporting introduces no prohibited operation. |
 | URI input implementation | SAFE | Parses supplied bytes and constructs a local value; invalid input raises a SQL error. |
 | URI output implementation | SAFE | Appends stored URI text to the supplied PostgreSQL buffer without cross-worker state. |
+
+For more information check https://www.postgresql.org/docs/current/parallel-safety.html
 
 ## Compatibility differences from `pguri`
 Differences are documented in [commit
