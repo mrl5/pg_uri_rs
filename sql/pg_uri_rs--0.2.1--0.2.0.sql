@@ -1,0 +1,2 @@
+-- No SQL object changes between 0.2.1 and 0.2.0.
+-- This changes the extension version only, not installed library binaries.
