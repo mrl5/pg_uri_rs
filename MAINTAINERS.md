@@ -61,7 +61,7 @@ a GPG-signed annotated `v<version>` tag, verifies it using
 `scripts/verify-release.sh`, and pushes the tag to `origin`.
 Local verification uses your GPG keyring. If tag verification fails after
 creation, the local tag remains; nothing is pushed.
-For example, version `0.1.0` produces tag `v0.1.0`.
+For example, version `0.2.0` produces tag `v0.2.0`.
 
 **The script pushes immediately, without a confirmation prompt.** It does not
 check for uncommitted changes, commit files, or update the version for you.
