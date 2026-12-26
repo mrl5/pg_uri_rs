@@ -59,6 +59,45 @@ make test-ci
 
 This runs `cargo test` followed by `cargo pgrx regress`, without `--resetdb`.
 
+## Interactive testing
+
+Run the extension in a local PostgreSQL 19 development instance:
+
+```console
+cargo pgrx run pg19
+```
+
+This builds and installs the extension, starts the development instance, and
+opens an interactive `psql` session where you can try SQL queries. If the
+extension is not already enabled in the database, run `CREATE EXTENSION pg_uri_rs;`.
+For an existing installation, explicitly apply the migration after installing
+the new version's library and SQL files. For example:
+
+```sql
+ALTER EXTENSION pg_uri_rs UPDATE TO '0.3.0';
+```
+
+This requires an available migration path to version `0.3.0`.
+Exit `psql` with `\q`.
+
+## Extension migrations
+
+Changes to SQL-visible objects must include versioned migration scripts in `sql/`
+so existing installations can be upgraded with `ALTER EXTENSION ... UPDATE`.
+For example, adding a function in 0.3.0 requires:
+
+- `sql/pg_uri_rs--0.2.0--0.3.0.sql` to create it.
+- `sql/pg_uri_rs--0.3.0--0.2.0.sql` to reverse the change when downgrade is supported.
+
+pgrx generates fresh-install SQL, not incremental migrations. Compare generated
+SQL from both versions and preserve function signatures, argument names, wrapper
+symbols, and attributes. Do not use `CASCADE` to silently remove dependent user
+objects. If a change cannot be safely reversed, document the downgrade limitation.
+
+Test fresh installation and upgrade/downgrade/upgrade in a disposable database,
+checking behavior and dependencies. Confirm migration files are included in the
+built packages. SQL downgrade scripts do not roll back installed library binaries.
+
 ## Lint and formatting
 
 Apply Clippy fixes and format the code:

@@ -81,6 +81,18 @@ read-only by CNPG, not run as a PostgreSQL server. Builds smoke-test extension
 creation and its SQL version against the matching CNPG image; full Kubernetes
 E2E validation remains separate.
 
+### Upgrading an existing installation
+
+After installing the new package, update the extension in each database:
+
+```sql
+ALTER EXTENSION pg_uri_rs UPDATE TO '0.2.0';
+```
+
+For CNPG-managed installations, update the extension image reference in the
+`Cluster` and the extension `version` in the `Database` resource to matching
+versions. CNPG applies the extension update.
+
 ## Building from source
 
 Use Docker and the supplied Makefile target to build for your Debian distribution:
