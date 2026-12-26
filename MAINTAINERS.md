@@ -41,10 +41,15 @@ block release builds. Never upload private keys.
    Release notes are generated in CI from Conventional Commits; no local
    changelog generation is required.
 2. Refresh `Cargo.lock` to reflect the package version change, and review the diff.
-3. Run `make lint-ci` and `make test` in the development container.
-4. Commit the version change and any other release changes through the normal
+3. Check SQL-visible changes for required `sql/pg_uri_rs--<old>--<new>.sql`
+   upgrade scripts and reverse scripts where safe. Compare declarations against
+   pgrx-generated installation SQL, verify package inclusion, and test fresh
+   installation plus upgrade/downgrade/upgrade in a disposable database. See
+   [extension migration guidance](CONTRIBUTING.md#extension-migrations).
+4. Run `make lint-ci` and `make test` in the development container.
+5. Commit the version change and any other release changes through the normal
    pull request process. Merge them before tagging.
-5. Check out the intended release commit and ensure the working tree is clean.
+6. Check out the intended release commit and ensure the working tree is clean.
    Confirm that the version in the committed `Cargo.toml` matches your local file.
 
 ### Create and push the tag
