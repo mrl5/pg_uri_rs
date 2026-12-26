@@ -307,6 +307,20 @@ A number of functions are provided to extract parts of a URI:
     Extracts the query part of a URI (roughly speaking, everything
     after the `?`).  If there is no query part, returns null.
 
+- `uri_query_json(uri) returns jsonb`
+
+    Parses the query as `&`-separated parameters, splitting each parameter at its
+    first `=`. Keys and values are percent-decoded; `+` remains a literal plus.
+    Values remain strings, repeated keys become arrays in encounter order, bare
+    keys become JSON `null`, and `key=` becomes an empty string. Empty parameters
+    between separators are ignored. An absent query returns SQL null; an empty
+    query returns `{}`. Invalid UTF-8 after decoding raises an error.
+
+    ```sql
+    SELECT uri_query_json('https://example.com/?a=1&a=2&flag&empty='::uri);
+    -- {"a": ["1", "2"], "flag": null, "empty": ""}
+    ```
+
 - `uri_fragment(uri) returns text`
 
     Extracts the fragment part of a URI (roughly speaking, everything

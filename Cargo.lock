@@ -571,6 +571,7 @@ dependencies = [
  "pgrx-bench",
  "pgrx-tests",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
