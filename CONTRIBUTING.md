@@ -74,10 +74,10 @@ For an existing installation, explicitly apply the migration after installing
 the new version's library and SQL files. For example:
 
 ```sql
-ALTER EXTENSION pg_uri_rs UPDATE TO '0.3.0';
+ALTER EXTENSION pg_uri_rs UPDATE;
 ```
 
-This requires an available migration path to version `0.3.0`.
+This requires an available migration path to the next version.
 Exit `psql` with `\q`.
 
 ## Extension migrations
