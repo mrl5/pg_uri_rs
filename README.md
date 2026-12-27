@@ -107,18 +107,25 @@ A number of functions are provided to extract parts of a URI:
     Extracts the query part of a URI (roughly speaking, everything
     after the `?`).  If there is no query part, returns null.
 
-- `uri_query_json(uri) returns jsonb`
+- `uri_query_json(uri, multi_value boolean DEFAULT false) returns jsonb`
 
     Parses the query as `&`-separated parameters, splitting each parameter at its
     first `=`. Keys and values are percent-decoded; `+` remains a literal plus.
-    Values remain strings, repeated keys become arrays in encounter order, bare
-    keys become JSON `null`, and `key=` becomes an empty string. Empty parameters
-    between separators are ignored. An absent query returns SQL null; an empty
-    query returns `{}`. Invalid UTF-8 after decoding raises an error.
+    By default, each key maps to its last value as a string. With
+    `multi_value => true`, each key maps to an array of strings in encounter
+    order, even when it occurs only once. Both bare keys (`?key`) and explicit
+    empty values (`?key=`) become empty strings.
+
+    Empty parameters between separators are ignored. An absent query returns
+    SQL null; an empty query returns `{}`. Invalid UTF-8 after decoding raises
+    an error.
 
     ```sql
     SELECT uri_query_json('https://example.com/?a=1&a=2&flag&empty='::uri);
-    -- {"a": ["1", "2"], "flag": null, "empty": ""}
+    -- {"a": "2", "flag": "", "empty": ""}
+
+    SELECT uri_query_json('https://example.com/?a=1&a=2&flag&empty='::uri, multi_value => true);
+    -- {"a": ["1", "2"], "flag": [""], "empty": [""]}
     ```
 
 - `uri_fragment(uri) returns text`

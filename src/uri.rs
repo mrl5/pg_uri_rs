@@ -142,31 +142,31 @@ fn uri_query(uri: Uri) -> Option<String> {
     uri.value.query().map(|x| x.as_str().to_string())
 }
 
-/// Parses query parameters as JSONB, preserving repeated keys as ordered arrays.
+/// Parses query parameters as JSONB: last value wins unless multi_value requests arrays.
 #[pg_extern(parallel_safe, immutable)]
-fn uri_query_json(uri: Uri) -> Option<pgrx::JsonB> {
+fn uri_query_json(uri: Uri, multi_value: default!(bool, false)) -> Option<pgrx::JsonB> {
     let query = uri.value.query()?;
     let mut object = serde_json::Map::new();
 
     for parameter in query.as_str().split('&').filter(|part| !part.is_empty()) {
-        let (key, value) = match parameter.split_once('=') {
-            Some((key, value)) => (
-                decode_query_component(key),
-                serde_json::Value::String(decode_query_component(value)),
-            ),
-            None => (decode_query_component(parameter), serde_json::Value::Null),
-        };
-        match object.entry(key) {
-            serde_json::map::Entry::Vacant(entry) => {
-                entry.insert(value);
-            }
-            serde_json::map::Entry::Occupied(mut entry) => match entry.get_mut() {
-                serde_json::Value::Array(values) => values.push(value),
-                previous => {
-                    let first = std::mem::replace(previous, serde_json::Value::Null);
-                    *previous = serde_json::Value::Array(vec![first, value]);
+        let (key, value) = parameter.split_once('=').unwrap_or((parameter, ""));
+        let key = decode_query_component(key);
+        let value = serde_json::Value::String(decode_query_component(value));
+
+        if !multi_value {
+            object.insert(key, value);
+        } else {
+            match object.entry(key) {
+                serde_json::map::Entry::Vacant(entry) => {
+                    entry.insert(serde_json::Value::Array(vec![value]));
                 }
-            },
+                serde_json::map::Entry::Occupied(mut entry) => {
+                    // Multi-value mode inserts only arrays into the object.
+                    if let serde_json::Value::Array(values) = entry.get_mut() {
+                        values.push(value);
+                    }
+                }
+            }
         }
     }
 
@@ -416,30 +416,59 @@ mod tests {
     #[pg_test]
     fn uri_query_json_parameters() {
         let cases = [
-            ("http://a.com?", serde_json::json!({})),
+            (
+                "http://a.com?",
+                serde_json::json!({}),
+                serde_json::json!({}),
+            ),
+            (
+                "http://a.com?key",
+                serde_json::json!({"key": ""}),
+                serde_json::json!({"key": [""]}),
+            ),
+            (
+                "http://a.com?key=",
+                serde_json::json!({"key": ""}),
+                serde_json::json!({"key": [""]}),
+            ),
+            (
+                "http://a.com?key=first&key",
+                serde_json::json!({"key": ""}),
+                serde_json::json!({"key": ["first", ""]}),
+            ),
             (
                 "http://a.com?a=1&b=two&flag&empty=",
-                serde_json::json!({"a": "1", "b": "two", "flag": null, "empty": ""}),
+                serde_json::json!({"a": "1", "b": "two", "flag": "", "empty": ""}),
+                serde_json::json!({"a": ["1"], "b": ["two"], "flag": [""], "empty": [""]}),
             ),
             (
                 "http://a.com?a=1&a=2&a&a=",
-                serde_json::json!({"a": ["1", "2", null, ""]}),
+                serde_json::json!({"a": ""}),
+                serde_json::json!({"a": ["1", "2", "", ""]}),
             ),
             (
                 "http://a.com?%61=one&a=two&x%26y=%3D%26&plus=a+b&utf8=%C3%A9",
-                serde_json::json!({"a": ["one", "two"], "x&y": "=&", "plus": "a+b", "utf8": "é"}),
+                serde_json::json!({"a": "two", "x&y": "=&", "plus": "a+b", "utf8": "é"}),
+                serde_json::json!({"a": ["one", "two"], "x&y": ["=&"], "plus": ["a+b"], "utf8": ["é"]}),
             ),
             (
                 "http://a.com?&&=value&&a=x=y&bool=true&object=%7B%7D#ignored",
                 serde_json::json!({"": "value", "a": "x=y", "bool": "true", "object": "{}"}),
+                serde_json::json!({"": ["value"], "a": ["x=y"], "bool": ["true"], "object": ["{}"]}),
             ),
         ];
-        for (uri, expected) in cases {
-            let sql = format!("SELECT uri_query_json('{uri}'::uri)");
-            let result = Spi::get_one::<pgrx::JsonB>(&sql)
-                .expect("query should succeed")
-                .expect("query should return JSONB");
-            assert_eq!(result.0, expected, "query: {uri}");
+        for (uri, single, multi) in cases {
+            for (argument, expected) in [
+                ("", &single),
+                (", multi_value => false", &single),
+                (", multi_value => true", &multi),
+            ] {
+                let sql = format!("SELECT uri_query_json('{uri}'::uri{argument})");
+                let result = Spi::get_one::<pgrx::JsonB>(&sql)
+                    .expect("query should succeed")
+                    .expect("query should return JSONB");
+                assert_eq!(&result.0, expected, "query: {sql}");
+            }
         }
     }
 
@@ -448,6 +477,10 @@ mod tests {
         for query in [
             "SELECT uri_query_json('http://a.com'::uri)",
             "SELECT uri_query_json(NULL::uri)",
+            "SELECT uri_query_json('http://a.com'::uri, true)",
+            "SELECT uri_query_json('http://a.com'::uri, false)",
+            "SELECT uri_query_json(NULL::uri, true)",
+            "SELECT uri_query_json(NULL::uri, false)",
         ] {
             assert!(Spi::get_one::<pgrx::JsonB>(query)
                 .expect("query should succeed")

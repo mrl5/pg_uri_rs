@@ -165,11 +165,11 @@ Description         | _null_
 
 \df+ uri_query_json
 List of functions
--[ RECORD 1 ]-------+-----------------------
+-[ RECORD 1 ]-------+-------------------------------------------
 Schema              | public
 Name                | uri_query_json
 Result data type    | jsonb
-Argument data types | uri uri
+Argument data types | uri uri, multi_value boolean DEFAULT false
 Type                | func
 Volatility          | immutable
 Parallel            | safe

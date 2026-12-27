@@ -34,6 +34,7 @@ Respond like smart caveman. Cut filler; keep technical substance.
 - Follow Conventional Commits for commit messages and pull request titles.
 - Read `CONTRIBUTING.md` for setup and checks, and `MAINTAINERS.md` for releases.
 - Use existing Makefile targets instead of duplicating their commands.
+- For regression-test changes, edit only `.sql` files in `tests/pg_regress/sql/`. Do not modify `.out` files or other regression outputs; leave expected-output updates to the user.
 - Never edit `Cargo.lock` directly. Use Cargo commands to generate or update it; if Cargo is unavailable, leave the lockfile unchanged and report the pending update.
 - SQL-visible changes require versioned upgrade scripts in `sql/` and reverse scripts where safe; follow migration guidance in `CONTRIBUTING.md`.
 - Never run `scripts/release.sh`, push tags, or publish releases without explicit approval.

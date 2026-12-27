@@ -27,7 +27,13 @@ SELECT b AS uri,
        uri_query_json(b)
   FROM uri_query_json_test
  ORDER BY a;
+
+SELECT b AS uri,
+       uri_query_json(b, multi_value => true)
+  FROM uri_query_json_test
+ ORDER BY a;
 \x off
+
 
 -- error cases: query values and keys must decode to valid UTF-8
 SELECT uri_query_json('http://example.com/?key=%FF'::uri);
