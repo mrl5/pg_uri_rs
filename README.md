@@ -174,10 +174,10 @@ Other functions:
     Decodes all percent-encodings in the text.
 
     If `plus_to_space` is true, plus signs are converted to spaces after percent
-    decoding (including a plus decoded from `%2B`). In the current implementation,
-    `break_conversion = false` converts CR LF pairs and lone CR characters to LF
-    (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
-    raises an error.
+    decoding (including a plus decoded from `%2B`). For percent-encoded line
+    breaks, `break_conversion = false` converts `%0D`, `%0A`, and `%0D%0A` to LF
+    (`\n`), while `true` converts them to CR LF (`\r\n`). Literal line breaks
+    in the input remain unchanged. Invalid decoded UTF-8 raises an error.
 
 ## How to install?
 
