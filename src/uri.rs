@@ -29,6 +29,15 @@ pub(crate) struct Uri {
     value: UriRef<String>,
 }
 
+extension_sql!(
+    r#"
+    CREATE CAST (uri AS text) WITH INOUT AS ASSIGNMENT;
+    CREATE CAST (text AS uri) WITH INOUT AS ASSIGNMENT;
+    "#,
+    name = "uri_assignment_casts",
+    requires = [Uri],
+);
+
 impl InOutFuncs for Uri {
     fn input(input: &CStr) -> Self {
         let value = input.to_str().unwrap_or_else(|e| {
@@ -208,6 +217,89 @@ mod tests {
 
         let value = UriRef::parse("https://example.com/a?x=1".to_string()).unwrap();
         assert_eq!(uri.unwrap(), Uri { value });
+    }
+
+    #[pg_test]
+    fn uri_assignment_casts_are_declared() {
+        let count = Spi::get_one::<i64>(
+            "SELECT count(*) FROM pg_cast
+             WHERE ((castsource = 'text'::regtype AND casttarget = 'uri'::regtype)
+                 OR (castsource = 'uri'::regtype AND casttarget = 'text'::regtype))
+               AND castcontext = 'a' AND castmethod = 'i'",
+        )
+        .expect("cast catalog query should succeed");
+
+        assert_eq!(count, Some(2), "both INOUT assignment casts must exist");
+    }
+
+    #[pg_test]
+    fn uri_accepts_assignment_from_text_column() {
+        Spi::run(
+            "CREATE TEMP TABLE uri_cast_text_source (id integer, url_text text);
+             CREATE TEMP TABLE uri_cast_uri_target (id integer, link uri);
+             INSERT INTO uri_cast_text_source VALUES
+                 (1, 'https://example.com/a?x=1'), (2, NULL);
+             INSERT INTO uri_cast_uri_target
+                 SELECT id, url_text FROM uri_cast_text_source;",
+        )
+        .expect("typed text column should assign to uri column");
+
+        let uri = Spi::get_one::<Uri>("SELECT link FROM uri_cast_uri_target WHERE id = 1")
+            .expect("assigned URI should be readable")
+            .expect("non-null source should remain non-null");
+        assert_eq!(uri.value.as_str(), "https://example.com/a?x=1");
+        assert_eq!(
+            Spi::get_one::<bool>("SELECT link IS NULL FROM uri_cast_uri_target WHERE id = 2")
+                .expect("null assignment query should succeed"),
+            Some(true)
+        );
+    }
+
+    #[pg_test]
+    fn text_accepts_assignment_from_uri_column() {
+        Spi::run(
+            "CREATE TEMP TABLE uri_cast_uri_source (id integer, link uri);
+             CREATE TEMP TABLE uri_cast_text_target (id integer, url_text text);
+             INSERT INTO uri_cast_uri_source VALUES
+                 (1, 'https://example.com/a?x=1'), (2, NULL);
+             INSERT INTO uri_cast_text_target
+                 SELECT id, link FROM uri_cast_uri_source;",
+        )
+        .expect("typed uri column should assign to text column");
+
+        let text = Spi::get_one::<String>("SELECT url_text FROM uri_cast_text_target WHERE id = 1")
+            .expect("assigned text should be readable");
+        assert_eq!(text.as_deref(), Some("https://example.com/a?x=1"));
+        assert_eq!(
+            Spi::get_one::<bool>("SELECT url_text IS NULL FROM uri_cast_text_target WHERE id = 2",)
+                .expect("null assignment query should succeed"),
+            Some(true)
+        );
+    }
+
+    #[pg_test]
+    fn uri_assignment_from_text_rejects_invalid_input() {
+        Spi::run(
+            "CREATE TEMP TABLE uri_cast_invalid_source (url_text text);
+             CREATE TEMP TABLE uri_cast_invalid_target (link uri);
+             INSERT INTO uri_cast_invalid_source VALUES ('not a URI');",
+        )
+        .expect("assignment test setup should succeed");
+
+        let rejected = PgTryBuilder::new(|| {
+            Spi::run(
+                "INSERT INTO uri_cast_invalid_target
+                     SELECT url_text FROM uri_cast_invalid_source",
+            )
+            .unwrap();
+            false
+        })
+        .catch_when(PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION, |_| {
+            true
+        })
+        .execute();
+
+        assert!(rejected, "assignment cast must validate URI syntax");
     }
 
     #[pg_test]
