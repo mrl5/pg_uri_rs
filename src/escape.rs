@@ -1,9 +1,14 @@
 use crate::errors::error_code;
-use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
+use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use pgrx::prelude::*;
 
-/// Applies percent encoding, which replaces reserved characters with the `%`` escape character
-/// followed by a byte value as two hexadecimal digits.
+const URI_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
+
+/// Percent-encodes text while preserving RFC 3986 unreserved characters.
 #[pg_extern(parallel_safe, immutable)]
 fn uri_escape(
     original: &str,
@@ -17,7 +22,7 @@ fn uri_escape(
     } else {
         original
     };
-    let encoded = utf8_percent_encode(input, NON_ALPHANUMERIC).to_string();
+    let encoded = utf8_percent_encode(input, URI_ENCODE_SET).to_string();
     if space_to_plus {
         encoded.replace("%20", "+")
     } else {
@@ -93,6 +98,51 @@ mod tests {
     use pgrx::prelude::*;
 
     use super::{uri_escape, uri_unescape};
+
+    #[pg_test]
+    fn uri_escape_preserves_unreserved_characters() {
+        for input in [
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~",
+            "my-file_v1.txt~",
+        ] {
+            for space_to_plus in [false, true] {
+                for normalize_breaks in [false, true] {
+                    assert_eq!(
+                        uri_escape(input, space_to_plus, normalize_breaks),
+                        input,
+                        "space_to_plus: {space_to_plus}, normalize_breaks: {normalize_breaks}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_escape_still_encodes_reserved_characters() {
+        for space_to_plus in [false, true] {
+            for normalize_breaks in [false, true] {
+                assert_eq!(
+                    uri_escape(":/?#[]@!$&'()*+,;=", space_to_plus, normalize_breaks),
+                    "%3A%2F%3F%23%5B%5D%40%21%24%26%27%28%29%2A%2B%2C%3B%3D",
+                    "space_to_plus: {space_to_plus}, normalize_breaks: {normalize_breaks}"
+                );
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_escape_still_encodes_spaces_percent_and_utf8() {
+        for normalize_breaks in [false, true] {
+            assert_eq!(
+                uri_escape("é ☃%+", false, normalize_breaks),
+                "%C3%A9%20%E2%98%83%25%2B"
+            );
+            assert_eq!(
+                uri_escape("é ☃%+", true, normalize_breaks),
+                "%C3%A9+%E2%98%83%25%2B"
+            );
+        }
+    }
 
     #[pg_test]
     fn uri_unescape_converts_only_literal_plus() {

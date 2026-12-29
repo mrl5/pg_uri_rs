@@ -160,8 +160,10 @@ Other functions:
 
 - `uri_escape(text, space_to_plus boolean DEFAULT false, normalize_breaks boolean DEFAULT false) returns text`
 
-    Percent-encodes all reserved characters from the text.  This can
-    be useful for constructing URIs from strings.
+    Percent-encodes the text, preserving RFC 3986 unreserved characters:
+    ASCII letters, digits, and `-._~`. All other characters are encoded using
+    their UTF-8 bytes. For example, `my-file_v1.txt~` remains unchanged.
+    This can be useful for constructing URI components from strings.
 
     If `space_to_plus` is true, then spaces are replaced by plus
     signs.  If `normalize_breaks` is true, then line breaks are
