@@ -1,0 +1,6 @@
+-- uri_escape and uri_unescape keep their SQL signatures and attributes.
+-- In the 2.0.0 library, uri_unescape matches pguri's line-break conversion:
+-- false converts encoded breaks to LF; true converts them to CRLF.
+-- Literal CR/LF bytes are left unchanged. No catalog changes are needed.
+-- SQL alone cannot reverse this behavior change; downgrade requires a matching
+-- older library. No SQL-only reverse migration is provided.

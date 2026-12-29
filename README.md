@@ -178,10 +178,22 @@ Other functions:
     If `plus_to_space` is true, literal plus signs in the input are converted
     to spaces before percent-decoding. Encoded plus signs (`%2B` or `%2b`)
     remain plus signs: `a+%2Bb` decodes to `a +b`. With the default `false`,
-    literal plus signs remain unchanged. In the current implementation,
-    `break_conversion = false` converts CR LF pairs and lone CR characters to LF
-    (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
-    or decoded NUL bytes raise an error with SQLSTATE `22021`. PostgreSQL `text`
+    literal plus signs remain unchanged.
+
+    Line-break conversion matches pguri:
+
+    | Input | `break_conversion = false` (default) | `true` |
+    | --- | --- | --- |
+    | Encoded CR (`%0D`) | LF | CRLF |
+    | Encoded LF (`%0A`) | LF | CRLF |
+    | Encoded CRLF (`%0D%0A`) | LF | CRLF |
+    | Literal CR, LF, or CRLF | Unchanged | Unchanged |
+
+    **Breaking behavior change:** previously, `false` also normalized literal
+    breaks to LF, while `true` preserved decoded breaks instead of producing CRLF.
+
+    Invalid decoded UTF-8 or decoded NUL bytes raise an error with SQLSTATE
+    `22021`. PostgreSQL `text`
     cannot contain NUL bytes; `%00` is rejected, while `%2500` decodes once to
     the literal text `%00`.
 
