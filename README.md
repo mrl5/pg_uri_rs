@@ -51,7 +51,7 @@ CREATE TABLE links (
     link uri
 );
 
-INSERT INTO links VALUES (1, 'https://github.com/petere/pguri');
+INSERT INTO links VALUES (1, 'https://github.com/mrl5/pg_uri_rs');
 ```
 
 Invalid URI syntax is rejected on input. For example, `uri 'http://host:port/'`
@@ -410,7 +410,7 @@ most notable are:
  uri_scheme     | http
 ```
 
-* for IPv6 `uri_normlaize` is normalized differently, also `uri_host` is
+* for IPv6 `uri_normalize` is normalized differently, also `uri_host` is
   wrapped with square brackets
 ```diff
  uri            | http://[1080::8:800:200C:417A]/foo
