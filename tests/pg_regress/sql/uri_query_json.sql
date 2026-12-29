@@ -24,11 +24,7 @@ VALUES (NULL),
 
 \x on
 SELECT b AS uri,
-       uri_query_json(b)
-  FROM uri_query_json_test
- ORDER BY a;
-
-SELECT b AS uri,
+       uri_query_json(b),
        uri_query_json(b, multi_value => true)
   FROM uri_query_json_test
  ORDER BY a;
