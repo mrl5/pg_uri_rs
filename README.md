@@ -171,19 +171,40 @@ Other functions:
     that these two conversions come from the HTML standard for
     encoding form data but are not part of the specification for URIs.
 
-- `uri_unescape(text, plus_to_space boolean DEFAULT false, break_conversion boolean DEFAULT false) returns text`
+- `uri_unescape(text, plus_to_space boolean DEFAULT false) returns text`
 
-    Decodes all percent-encodings in the text.
+    Decodes all percent-encodings in the text without normalizing line endings.
+    `%0D` becomes CR, `%0A` becomes LF, and `%0D%0A` becomes CR LF. Literal line
+    breaks also remain unchanged. Decoding and line-ending normalization are
+    separate operations; callers needing normalization must apply it explicitly.
 
     If `plus_to_space` is true, literal plus signs in the input are converted
     to spaces before percent-decoding. Encoded plus signs (`%2B` or `%2b`)
     remain plus signs: `a+%2Bb` decodes to `a +b`. With the default `false`,
-    literal plus signs remain unchanged. In the current implementation,
-    `break_conversion = false` converts CR LF pairs and lone CR characters to LF
-    (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
-    or decoded NUL bytes raise an error with SQLSTATE `22021`. PostgreSQL `text`
+    literal plus signs remain unchanged. Invalid decoded UTF-8 or decoded NUL
+    bytes raise an error with SQLSTATE `22021`. PostgreSQL `text`
     cannot contain NUL bytes; `%00` is rejected, while `%2500` decodes once to
     the literal text `%00`.
+
+### Breaking change in 2.0.0: line-break preservation
+
+`uri_unescape` no longer accepts the third `break_conversion` argument. Remove
+that argument from calls. Previously, omitting it or passing `false` normalized
+all decoded line endings to LF; passing `true` preserved them. The new function
+always preserves line endings. It intentionally differs from pguri's encoded
+line-break normalization.
+
+The upgrade replaces `uri_unescape(text, boolean, boolean)` with
+`uri_unescape(text, boolean)`. It fails if database objects depend on the old
+signature; it does not use `CASCADE`. Review affected views, functions, expression
+indexes, and generated columns, then explicitly manage their recreation and
+restore any required function grants or comments. Existing stored values are not
+rewritten automatically.
+
+SQL-only downgrade is not supported: the Rust wrapper now accepts two arguments,
+so recreating the old declaration would not restore the old behavior. No reverse
+migration is provided for this change. Returning to 1.x requires matching older
+library binaries and a separately planned catalog/data migration or restore.
 
 ## How to install?
 

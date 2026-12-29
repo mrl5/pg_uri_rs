@@ -30,13 +30,9 @@ fn uri_escape(
     }
 }
 
-/// Decodes all percent-encodings in the text.
+/// Decodes percent-encodings without normalizing line endings.
 #[pg_extern(parallel_safe, immutable)]
-fn uri_unescape(
-    original: &str,
-    plus_to_space: default!(bool, false),
-    break_conversion: default!(bool, false),
-) -> String {
+fn uri_unescape(original: &str, plus_to_space: default!(bool, false)) -> String {
     let replaced;
     let input = if plus_to_space {
         replaced = original.replace('+', " ");
@@ -53,23 +49,13 @@ fn uri_unescape(
         );
     }
 
-    let text = String::from_utf8(decoded).unwrap_or_else(|e| {
+    String::from_utf8(decoded).unwrap_or_else(|e| {
         error_code!(
             PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
             "decoded bytes aren't valid UTF-8",
             e.to_string()
         )
-    });
-
-    if !break_conversion {
-        convert_breaks_to_lf(&text)
-    } else {
-        text
-    }
-}
-
-fn convert_breaks_to_lf(input: &str) -> String {
-    input.replace("\r\n", "\n").replace('\r', "\n")
+    })
 }
 
 fn normalize_line_breaks(input: &str) -> String {
@@ -145,6 +131,56 @@ mod tests {
     }
 
     #[pg_test]
+    fn uri_unescape_preserves_line_breaks_by_default() {
+        for (query, expected) in [
+            ("SELECT uri_unescape('%0D')", "\r"),
+            ("SELECT uri_unescape('%0A')", "\n"),
+            ("SELECT uri_unescape('%0D%0A')", "\r\n"),
+            ("SELECT uri_unescape('%0d%0a')", "\r\n"),
+            ("SELECT uri_unescape(E'a\\rb')", "a\rb"),
+            ("SELECT uri_unescape(E'a\\nb')", "a\nb"),
+            ("SELECT uri_unescape(E'a\\r\\nb')", "a\r\nb"),
+            ("SELECT uri_unescape(E'\\r%0A%0D\\n')", "\r\n\r\n"),
+            ("SELECT uri_unescape('%250D%250A')", "%0D%0A"),
+        ] {
+            let actual = Spi::get_one::<String>(query).expect("decoding should succeed");
+            assert_eq!(actual.as_deref(), Some(expected), "query: {query}");
+        }
+    }
+
+    #[pg_test]
+    fn uri_escape_round_trips_line_breaks_without_normalization() {
+        for convert_spaces in [false, true] {
+            let query = format!(
+                "SELECT uri_unescape(
+                    uri_escape(E'a+ b\\rc\\nd\\r\\ne', space_to_plus => {convert_spaces}),
+                    plus_to_space => {convert_spaces}
+                )"
+            );
+            let actual = Spi::get_one::<String>(&query).expect("round-trip should succeed");
+            assert_eq!(
+                actual.as_deref(),
+                Some("a+ b\rc\nd\r\ne"),
+                "space conversion: {convert_spaces}"
+            );
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_has_only_two_argument_signature() {
+        let valid = Spi::get_one::<bool>(
+            "SELECT to_regprocedure('uri_unescape(text,boolean)') IS NOT NULL
+                AND to_regprocedure('uri_unescape(text,boolean,boolean)') IS NULL",
+        )
+        .expect("signature lookup should succeed");
+        assert_eq!(
+            valid,
+            Some(true),
+            "legacy three-argument overload must be removed"
+        );
+    }
+
+    #[pg_test]
     fn uri_unescape_converts_only_literal_plus() {
         for (input, literal_plus, space_plus) in [
             ("a+b", "a+b", "a b"),
@@ -154,18 +190,16 @@ mod tests {
             ("+%2B%20", "++ ", " + "),
             ("%252B", "%2B", "%2B"),
         ] {
-            for break_conversion in [false, true] {
-                assert_eq!(
-                    uri_unescape(input, false, break_conversion),
-                    literal_plus,
-                    "input: {input}, plus_to_space: false, break_conversion: {break_conversion}"
-                );
-                assert_eq!(
-                    uri_unescape(input, true, break_conversion),
-                    space_plus,
-                    "input: {input}, plus_to_space: true, break_conversion: {break_conversion}"
-                );
-            }
+            assert_eq!(
+                uri_unescape(input, false),
+                literal_plus,
+                "input: {input}, plus_to_space: false"
+            );
+            assert_eq!(
+                uri_unescape(input, true),
+                space_plus,
+                "input: {input}, plus_to_space: true"
+            );
         }
     }
 
@@ -174,14 +208,11 @@ mod tests {
         for input in ["", "a+b", "a b", "a+b c", "++ +", "%2B", "é+☃ "] {
             for convert_spaces in [false, true] {
                 let encoded = uri_escape(input, convert_spaces, false);
-                for break_conversion in [false, true] {
-                    assert_eq!(
-                        uri_unescape(&encoded, convert_spaces, break_conversion),
-                        input,
-                        "input: {input:?}, convert_spaces: {convert_spaces}, \
-                         break_conversion: {break_conversion}"
-                    );
-                }
+                assert_eq!(
+                    uri_unescape(&encoded, convert_spaces),
+                    input,
+                    "input: {input:?}, convert_spaces: {convert_spaces}"
+                );
             }
         }
     }
@@ -190,24 +221,21 @@ mod tests {
     fn uri_unescape_rejects_decoded_nul() {
         for input in ["%00", "%00a", "a%00", "a%00b"] {
             for plus_to_space in [false, true] {
-                for break_conversion in [false, true] {
-                    let rejected = PgTryBuilder::new(|| {
-                        // Test decoder directly, without PostgreSQL text output
-                        // or downstream conversions that might reject NUL.
-                        let _ = uri_unescape(input, plus_to_space, break_conversion);
-                        false
-                    })
-                    .catch_when(PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE, |_| {
-                        true
-                    })
-                    .execute();
+                let rejected = PgTryBuilder::new(|| {
+                    // Test decoder directly, without PostgreSQL text output
+                    // or downstream conversions that might reject NUL.
+                    let _ = uri_unescape(input, plus_to_space);
+                    false
+                })
+                .catch_when(PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE, |_| {
+                    true
+                })
+                .execute();
 
-                    assert!(
-                        rejected,
-                        "decoder accepted NUL: input={input}, plus_to_space={plus_to_space}, \
-                         break_conversion={break_conversion}"
-                    );
-                }
+                assert!(
+                    rejected,
+                    "decoder accepted NUL: input={input}, plus_to_space={plus_to_space}"
+                );
             }
         }
     }
@@ -215,12 +243,7 @@ mod tests {
     #[pg_test]
     fn uri_unescape_preserves_encoded_nul_after_single_decode() {
         for plus_to_space in [false, true] {
-            for break_conversion in [false, true] {
-                assert_eq!(
-                    uri_unescape("a%2500b", plus_to_space, break_conversion),
-                    "a%00b"
-                );
-            }
+            assert_eq!(uri_unescape("a%2500b", plus_to_space), "a%00b");
         }
     }
 
