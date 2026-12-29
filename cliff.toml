@@ -1,6 +1,9 @@
 [changelog]
 header = "# Changelog\n\n"
 body = """
+{%- macro remote_url() -%}
+  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
+{%- endmacro -%}
 {% if previous.version %}
 ## Changes since {{ previous.version }}
 {% else %}
@@ -14,12 +17,12 @@ body = """
 {% endfor %}
 {% if previous.version and version %}
 ### Detailed diff
-https://github.com/mrl5/pg_uri_rs/compare/{{ previous.version }}...{{ version }}
+{{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }}
 {% endif %}
 
 ## 🐘 [CNPG Image Volume Extension for Kubernetes](https://cloudnative-pg.io/documentation/current/imagevolume_extensions) ☸️
 
-Registry available at https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs
+Registry available at {{ self::remote_url() }}/pkgs/container/pg_uri_rs
 ```
 # for PostgreSQL 19
 ghcr.io/mrl5/pg_uri_rs:{{ version | trim_start_matches(pat="v") }}-19-trixie
