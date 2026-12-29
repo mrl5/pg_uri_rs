@@ -177,7 +177,9 @@ Other functions:
     decoding (including a plus decoded from `%2B`). In the current implementation,
     `break_conversion = false` converts CR LF pairs and lone CR characters to LF
     (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
-    raises an error.
+    or decoded NUL bytes raise an error with SQLSTATE `22021`. PostgreSQL `text`
+    cannot contain NUL bytes; `%00` is rejected, while `%2500` decodes once to
+    the literal text `%00`.
 
 ## How to install?
 
