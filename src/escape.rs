@@ -34,6 +34,13 @@ fn uri_unescape(
 ) -> String {
     let decoded = percent_decode_str(original).collect::<Vec<u8>>();
 
+    if decoded.contains(&0) {
+        error_code!(
+            PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
+            "decoded bytes contain NUL"
+        );
+    }
+
     let decoded = if plus_to_space {
         decoded
             .into_iter()
@@ -86,6 +93,46 @@ fn normalize_line_breaks(input: &str) -> String {
 #[pg_schema]
 mod tests {
     use pgrx::prelude::*;
+
+    use super::uri_unescape;
+
+    #[pg_test]
+    fn uri_unescape_rejects_decoded_nul() {
+        for input in ["%00", "%00a", "a%00", "a%00b"] {
+            for plus_to_space in [false, true] {
+                for break_conversion in [false, true] {
+                    let rejected = PgTryBuilder::new(|| {
+                        // Test decoder directly, without PostgreSQL text output
+                        // or downstream conversions that might reject NUL.
+                        let _ = uri_unescape(input, plus_to_space, break_conversion);
+                        false
+                    })
+                    .catch_when(PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE, |_| {
+                        true
+                    })
+                    .execute();
+
+                    assert!(
+                        rejected,
+                        "decoder accepted NUL: input={input}, plus_to_space={plus_to_space}, \
+                         break_conversion={break_conversion}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_preserves_encoded_nul_after_single_decode() {
+        for plus_to_space in [false, true] {
+            for break_conversion in [false, true] {
+                assert_eq!(
+                    uri_unescape("a%2500b", plus_to_space, break_conversion),
+                    "a%00b"
+                );
+            }
+        }
+    }
 
     #[pg_test]
     fn uri_escape_and_unescape() {
