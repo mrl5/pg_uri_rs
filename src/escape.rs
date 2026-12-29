@@ -32,7 +32,14 @@ fn uri_unescape(
     plus_to_space: default!(bool, false),
     break_conversion: default!(bool, false),
 ) -> String {
-    let decoded = percent_decode_str(original).collect::<Vec<u8>>();
+    let replaced;
+    let input = if plus_to_space {
+        replaced = original.replace('+', " ");
+        replaced.as_str()
+    } else {
+        original
+    };
+    let decoded = percent_decode_str(input).collect::<Vec<u8>>();
 
     if decoded.contains(&0) {
         error_code!(
@@ -40,15 +47,6 @@ fn uri_unescape(
             "decoded bytes contain NUL"
         );
     }
-
-    let decoded = if plus_to_space {
-        decoded
-            .into_iter()
-            .map(|b| if b == b'+' { b' ' } else { b })
-            .collect::<Vec<u8>>()
-    } else {
-        decoded
-    };
 
     let text = String::from_utf8(decoded).unwrap_or_else(|e| {
         error_code!(
@@ -94,7 +92,49 @@ fn normalize_line_breaks(input: &str) -> String {
 mod tests {
     use pgrx::prelude::*;
 
-    use super::uri_unescape;
+    use super::{uri_escape, uri_unescape};
+
+    #[pg_test]
+    fn uri_unescape_converts_only_literal_plus() {
+        for (input, literal_plus, space_plus) in [
+            ("a+b", "a+b", "a b"),
+            ("a%2Bb", "a+b", "a+b"),
+            ("a%2bb", "a+b", "a+b"),
+            ("a+%2Bb", "a++b", "a +b"),
+            ("+%2B%20", "++ ", " + "),
+            ("%252B", "%2B", "%2B"),
+        ] {
+            for break_conversion in [false, true] {
+                assert_eq!(
+                    uri_unescape(input, false, break_conversion),
+                    literal_plus,
+                    "input: {input}, plus_to_space: false, break_conversion: {break_conversion}"
+                );
+                assert_eq!(
+                    uri_unescape(input, true, break_conversion),
+                    space_plus,
+                    "input: {input}, plus_to_space: true, break_conversion: {break_conversion}"
+                );
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_escape_round_trips_plus_and_space() {
+        for input in ["", "a+b", "a b", "a+b c", "++ +", "%2B", "é+☃ "] {
+            for convert_spaces in [false, true] {
+                let encoded = uri_escape(input, convert_spaces, false);
+                for break_conversion in [false, true] {
+                    assert_eq!(
+                        uri_unescape(&encoded, convert_spaces, break_conversion),
+                        input,
+                        "input: {input:?}, convert_spaces: {convert_spaces}, \
+                         break_conversion: {break_conversion}"
+                    );
+                }
+            }
+        }
+    }
 
     #[pg_test]
     fn uri_unescape_rejects_decoded_nul() {

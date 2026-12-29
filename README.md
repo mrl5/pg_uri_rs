@@ -173,8 +173,10 @@ Other functions:
 
     Decodes all percent-encodings in the text.
 
-    If `plus_to_space` is true, plus signs are converted to spaces after percent
-    decoding (including a plus decoded from `%2B`). In the current implementation,
+    If `plus_to_space` is true, literal plus signs in the input are converted
+    to spaces before percent-decoding. Encoded plus signs (`%2B` or `%2b`)
+    remain plus signs: `a+%2Bb` decodes to `a +b`. With the default `false`,
+    literal plus signs remain unchanged. In the current implementation,
     `break_conversion = false` converts CR LF pairs and lone CR characters to LF
     (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
     or decoded NUL bytes raise an error with SQLSTATE `22021`. PostgreSQL `text`
