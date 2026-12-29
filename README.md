@@ -160,8 +160,9 @@ Other functions:
 
 - `uri_escape(text, space_to_plus boolean DEFAULT false, normalize_breaks boolean DEFAULT false) returns text`
 
-    Percent-encodes all reserved characters from the text.  This can
-    be useful for constructing URIs from strings.
+    Percent-encodes the text, leaving only ASCII letters, digits, and the
+    RFC 3986 unreserved characters `-._~` unchanged. This can be useful for
+    constructing URIs from strings.
 
     If `space_to_plus` is true, then spaces are replaced by plus
     signs.  If `normalize_breaks` is true, then line breaks are
@@ -173,11 +174,11 @@ Other functions:
 
     Decodes all percent-encodings in the text.
 
-    If `plus_to_space` is true, plus signs are converted to spaces after percent
-    decoding (including a plus decoded from `%2B`). In the current implementation,
+    If `plus_to_space` is true, literal plus signs in the input are converted
+    to spaces before percent-decoding; `%2B` remains a literal plus.
     `break_conversion = false` converts CR LF pairs and lone CR characters to LF
     (`\n`), while `true` preserves decoded line breaks. Invalid decoded UTF-8
-    raises an error.
+    or decoded NUL bytes raise an error with SQLSTATE `22021`.
 
 ## How to install?
 

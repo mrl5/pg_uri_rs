@@ -1,6 +1,12 @@
 use crate::errors::error_code;
-use percent_encoding::{percent_decode_str, utf8_percent_encode, NON_ALPHANUMERIC};
+use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use pgrx::prelude::*;
+
+const URI_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
 
 /// Applies percent encoding, which replaces reserved characters with the `%`` escape character
 /// followed by a byte value as two hexadecimal digits.
@@ -17,7 +23,7 @@ fn uri_escape(
     } else {
         original
     };
-    let encoded = utf8_percent_encode(input, NON_ALPHANUMERIC).to_string();
+    let encoded = utf8_percent_encode(input, URI_ENCODE_SET).to_string();
     if space_to_plus {
         encoded.replace("%20", "+")
     } else {
@@ -32,16 +38,21 @@ fn uri_unescape(
     plus_to_space: default!(bool, false),
     break_conversion: default!(bool, false),
 ) -> String {
-    let decoded = percent_decode_str(original).collect::<Vec<u8>>();
-
-    let decoded = if plus_to_space {
-        decoded
-            .into_iter()
-            .map(|b| if b == b'+' { b' ' } else { b })
-            .collect::<Vec<u8>>()
+    let replaced;
+    let input = if plus_to_space {
+        replaced = original.replace('+', " ");
+        replaced.as_str()
     } else {
-        decoded
+        original
     };
+    let decoded = percent_decode_str(input).collect::<Vec<u8>>();
+
+    if decoded.contains(&0) {
+        error_code!(
+            PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
+            "invalid byte sequence for encoding \"UTF8\": 0x00"
+        );
+    }
 
     let text = String::from_utf8(decoded).unwrap_or_else(|e| {
         error_code!(
@@ -86,6 +97,56 @@ fn normalize_line_breaks(input: &str) -> String {
 #[pg_schema]
 mod tests {
     use pgrx::prelude::*;
+
+    use super::{uri_escape, uri_unescape};
+
+    #[pg_test]
+    fn uri_unescape_preserves_encoded_plus() {
+        for (input, expected) in [("a%2Bb", "a+b"), ("a%2bb", "a+b"), ("a+b%2Bc", "a b+c")] {
+            assert_eq!(uri_unescape(input, true, false), expected, "input: {input}");
+        }
+    }
+
+    #[pg_test]
+    fn uri_escape_round_trips_plus_and_space() {
+        for convert_spaces in [false, true] {
+            let encoded = uri_escape("a+b c", convert_spaces, false);
+            assert_eq!(
+                uri_unescape(&encoded, convert_spaces, false),
+                "a+b c",
+                "space conversion: {convert_spaces}"
+            );
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_rejects_decoded_nul() {
+        for input in ["%00", "a%00b"] {
+            let rejected = PgTryBuilder::new(|| {
+                // Call Rust function directly so downstream text conversion
+                // cannot supply the error this test expects from the decoder.
+                let _ = uri_unescape(input, false, false);
+                false
+            })
+            .catch_when(PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE, |_| {
+                true
+            })
+            .execute();
+
+            assert!(rejected, "decoder accepted NUL from {input}");
+        }
+    }
+
+    #[pg_test]
+    fn uri_escape_preserves_unreserved_characters() {
+        for space_to_plus in [false, true] {
+            assert_eq!(
+                uri_escape("my-file_v1.txt~", space_to_plus, false),
+                "my-file_v1.txt~",
+                "space_to_plus: {space_to_plus}"
+            );
+        }
+    }
 
     #[pg_test]
     fn uri_escape_and_unescape() {
