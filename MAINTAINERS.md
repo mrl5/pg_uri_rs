@@ -84,11 +84,10 @@ A new `v*` tag push triggers `.github/workflows/ci.yml`:
    `containers/build.Containerfile` on native amd64 and arm64 runners, compiling
    separately for Debian Trixie and Bookworm.
 4. Generate release notes from Conventional Commits for the current tag using
-   git-cliff and `cliff.toml`, then create a **draft prerelease** containing the
-   notes, `.deb` files, and `.tar.gz` archives for both architectures. Asset names
-   include the package name, version, distribution, and architecture:
-   `<package>_<version>_<distro>_<arch>.{deb,tar.gz}`. Archives contain the unpacked
-   `usr/` tree and `LICENSE`, not the Debian package.
+   git-cliff and `cliff.toml`, then create a **draft prerelease** containing
+   the notes, `.deb` files for both architectures. Asset names include the
+   package name, version, distribution, and architecture:
+   `<package>_<version>_<distro>_<arch>.deb`.
 
 Check the Actions run, then inspect the draft on the repository's Releases page.
 Confirm that all eight packages and eight matching archives exist: PostgreSQL
