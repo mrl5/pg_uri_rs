@@ -377,63 +377,8 @@ The table explains why each can run in a parallel worker.
 For more information check https://www.postgresql.org/docs/current/parallel-safety.html
 
 ## Compatibility differences from `pguri`
-Differences are documented in [commit
-56963b6](https://github.com/mrl5/pg_uri_rs/commit/56963b67a69c4e93675c610e4b7d60b312bc9c48),
-most notable are:
-* different error messages
-```diff
--- error cases
- SELECT uri 'http://host:port/';
--ERROR:  invalid input syntax for type uri at or near "/"
--LINE 1: SELECT uri 'http://host:port/';
--                   ^
-+ERROR:  invalid URI: http://host:port/ at character 12
-```
-
-* `uri_path_array` unification for empty path -- original `pguri` handles it
-  differently depending if host is present or not (`http://foo.com` vs
-  `http://foo.com/` vs `/`)
-```diff
- uri_host_inet  | _null_
- uri_port       | _null_
- uri_path       | /
--uri_path_array | {""}
-+uri_path_array | {}
- uri_query      | _null_
- uri_fragment   | _null_
- ```
-
-* `uri_normalize` removes standard ports
-```diff
- uri            | http://www.postgresql.org:80/
--uri_normalize  | http://www.postgresql.org:80/
-+uri_normalize  | http://www.postgresql.org/
- uri_scheme     | http
- uri_userinfo   | _null_
- uri_host       | www.postgresql.org
- uri_host_inet  | _null_
- uri_port       | 80
- uri_path       | /
-```
-```diff
- uri            | http://host:
--uri_normalize  | http://host:
-+uri_normalize  | http://host
- uri_scheme     | http
-```
-
-* for IPv6 `uri_normalize` is normalized differently, also `uri_host` is
-  wrapped with square brackets
-```diff
- uri            | http://[1080::8:800:200C:417A]/foo
--uri_normalize  | http://[1080:0000:0000:0000:0008:0800:200c:417a]/foo
-+uri_normalize  | http://[1080::8:800:200c:417a]/foo
- uri_scheme     | http
- uri_userinfo   | _null_
--uri_host       | 1080::8:800:200C:417A
-+uri_host       | [1080::8:800:200C:417A]
- uri_host_inet  | 1080::8:800:200c:417a
-```
+Differences are documented in
+[docs/pguri_compat_regressions.md](./docs/pguri_compat_regressions.md).
 
 ## Why Apache-2.0 license?
 
