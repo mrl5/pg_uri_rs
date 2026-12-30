@@ -292,10 +292,12 @@ read-only by CNPG, not run as a PostgreSQL server.
 
 ### Upgrading an existing installation
 
-Before upgrading between major versions make sure to check the [release
+Before upgrading between major versions (e.g. from `1.0.1` to `2.0.0`) make
+sure to check [docs/upgrading.md](./docs/upgrading.md). In all cases it's
+always worth checking [release
 notes](https://github.com/mrl5/pg_uri_rs/releases)
-for breaking changes. After installing the new package, update the extension in
-each database:
+
+After installing the new package, update the extension in each database:
 
 ```sql
 ALTER EXTENSION pg_uri_rs UPDATE;
