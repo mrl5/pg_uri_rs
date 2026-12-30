@@ -8,8 +8,8 @@
 DO $$
 BEGIN
     RAISE WARNING '1) URI ordering has changed; old B-tree indexes are incompatible';
-    RAISE WARNING '   Keep application traffic stopped and run REINDEX DATABASE before resuming queries';
-    RAISE WARNING '2) uri_unescape changed behavior for line breaks while keeping the same signature and attributes';
+    RAISE WARNING '   Keep application traffic stopped and rebuild affected indexes before resuming queries.';
+    RAISE WARNING '2) uri_unescape changed behavior for line breaks while keeping the same signature and attributes.';
 END;
 $$;
 -- No SQL-only reverse migration can restore the old Rust comparator nor
