@@ -295,7 +295,7 @@ read-only by CNPG, not run as a PostgreSQL server.
 Before upgrading between major versions (e.g. from `1.0.1` to `2.0.0`) make
 sure to check [docs/upgrading.md](./docs/upgrading.md). In all cases it's
 always worth checking [release
-notes](https://github.com/mrl5/pg_uri_rs/releases)
+notes](https://github.com/mrl5/pg_uri_rs/releases).
 
 After installing the new package, update the extension in each database:
 
