@@ -20,7 +20,6 @@ release.
 --- tests/pg_regress/expected/compat_pguri_test.out
 +++ https://github.com/petere/pguri/blob/a9cf856ca0c457b317e79327360fc86870298c58/test/sql/test.sql
 @@ -1,4 +1,3 @@
---- https://github.com/petere/pguri/blob/a9cf856ca0c457b317e79327360fc86870298c58/test/sql/test.sql
  \pset null _null_
  SET client_min_messages = warning;
  CREATE TABLE test (a serial, b uri);

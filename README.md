@@ -160,16 +160,15 @@ Other functions:
 
 - `uri_escape(text, space_to_plus boolean DEFAULT false, normalize_breaks boolean DEFAULT false) returns text`
 
-    Percent-encodes the text, preserving RFC 3986 unreserved characters:
-    ASCII letters, digits, and `-._~`. All other characters are encoded using
-    their UTF-8 bytes. For example, `my-file_v1.txt~` remains unchanged.
-    This can be useful for constructing URI components from strings.
+    Percent-encodes the text, preserving [RFC 3986 unreserved
+    characters](https://www.rfc-editor.org/info/rfc3986/#section-2.3). This can
+    be useful for constructing URI components from strings.
 
-    If `space_to_plus` is true, then spaces are replaced by plus
-    signs.  If `normalize_breaks` is true, then line breaks are
-    converted to CR LF pairs (and subsequently percent-encoded).  Note
-    that these two conversions come from the HTML standard for
-    encoding form data but are not part of the specification for URIs.
+    If `space_to_plus => true`, then spaces are replaced by plus signs.  If
+    `normalize_breaks => true`, then line breaks are converted to CR LF pairs
+    (and subsequently percent-encoded).  Note that these two conversions come
+    from the HTML standard for encoding form data but are not part of the
+    specification for URIs.
 
 - `uri_unescape(text, plus_to_space boolean DEFAULT false, break_conversion boolean DEFAULT false) returns text`
 
@@ -189,13 +188,9 @@ Other functions:
     | Encoded CRLF (`%0D%0A`) | LF | CRLF |
     | Literal CR, LF, or CRLF | Unchanged | Unchanged |
 
-    **Breaking behavior change:** previously, `false` also normalized literal
-    breaks to LF, while `true` preserved decoded breaks instead of producing CRLF.
-
     Invalid decoded UTF-8 or decoded NUL bytes raise an error with SQLSTATE
-    `22021`. PostgreSQL `text`
-    cannot contain NUL bytes; `%00` is rejected, while `%2500` decodes once to
-    the literal text `%00`.
+    `22021`. PostgreSQL `text` cannot contain NUL bytes; `%00` is rejected,
+    while `%2500` decodes once to the literal text `%00`.
 
 ## How to install?
 
@@ -276,7 +271,10 @@ read-only by CNPG, not run as a PostgreSQL server.
 
 ### Upgrading an existing installation
 
-After installing the new package, update the extension in each database:
+Before upgrading between major versions make sure to check the [release
+notes](https://github.com/mrl5/pg_uri_rs/releases)
+for breaking changes. After installing the new package, update the extension in
+each database:
 
 ```sql
 ALTER EXTENSION pg_uri_rs UPDATE;
@@ -367,7 +365,7 @@ The table explains why each can run in a parallel worker.
 | `uri_path` | SAFE | Copies the input path into a local string. |
 | `uri_path_array` | SAFE | Splits the input path using local allocations and no shared state. |
 | `uri_query` | SAFE | Copies the optional query substring. |
-| `uri_query_json` | SAFE | Decodes and groups parameters locally, then converts the result to JSONB. Invalid UTF-8 raises a SQL error, which is permitted in workers. |
+| `uri_query_json(uri, multi_value boolean DEFAULT false)` | SAFE | Percent-decodes query parameters into a local JSON object. Both last-value mode (`false`) and array mode (`true`) use local allocations, then convert the result to JSONB without table access or session-dependent state. Invalid UTF-8 raises a SQL error, which is permitted in workers. |
 | `uri_fragment` | SAFE | Copies the optional fragment substring. |
 | `uri_escape` | SAFE | Normalizes line breaks, percent-encodes, and replaces characters using local strings. |
 | `uri_unescape` | SAFE | Decodes and transforms local strings; SQL error reporting introduces no prohibited operation. |
