@@ -109,6 +109,24 @@ Language            | c
 Internal name       | uri_port_wrapper
 Description         | _null_
 
+\df+ uri_port_text
+List of functions
+-[ RECORD 1 ]-------+----------------------
+Schema              | public
+Name                | uri_port_text
+Result data type    | text
+Argument data types | uri uri
+Type                | func
+Volatility          | immutable
+Parallel            | safe
+Owner               | dev
+Security            | invoker
+Leakproof?          | no
+Access privileges   | _null_
+Language            | c
+Internal name       | uri_port_text_wrapper
+Description         | _null_
+
 \df+ uri_path
 List of functions
 -[ RECORD 1 ]-------+-----------------
