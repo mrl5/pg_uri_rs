@@ -1,6 +1,6 @@
 [package]
 name = "pg_uri_rs"
-version = "1.0.1"
+version = "2.0.0"
 edition = "2021"
 description = "uri type and utils for PostgreSQL, RFC 3986 compliant"
 license = "Apache-2.0"

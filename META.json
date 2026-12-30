@@ -1,7 +1,7 @@
 {
   "name": "pg_uri_rs",
   "abstract": "uri type and utils for PostgreSQL, RFC 3986 compliant",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "maintainer": [
     "Jakub Kołodziejczak <pgdg@tuxnet.dev>"
   ],
@@ -11,7 +11,7 @@
     "pg_uri_rs": {
       "file": "src/lib.rs",
       "docfile": "README.md",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "abstract": "uri type and utils for PostgreSQL, RFC 3986 compliant"
     }
   },
