@@ -9,6 +9,7 @@ SET client_min_messages = warning;
 \df+ uri_host
 \df+ uri_host_inet
 \df+ uri_port
+\df+ uri_port_text
 \df+ uri_path
 \df+ uri_path_array
 \df+ uri_query

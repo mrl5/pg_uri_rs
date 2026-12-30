@@ -1,0 +1,62 @@
+\pset null _null_
+SET client_min_messages = warning;
+-- Compare raw port text with integer conversion, including overflow cases.
+\x on
+SELECT input AS uri,
+       uri_port(input::uri),
+       uri_port_text(input::uri)
+  FROM (VALUES
+       (1, 'http://example.com:5432/'),
+       (2, 'http://example.com:05432/'),
+       (3, 'http://example.com:0/'),
+       (4, 'http://example.com:2147483647/'),
+       (5, 'http://example.com:2147483648/'),
+       (6, 'http://example.com:999999999999999999999999999999/'),
+       (7, 'http://example.com:'),
+       (8, 'http://example.com/'),
+       (9, '/path'),
+       (10, NULL)
+       ) AS ports(id, input)
+ ORDER BY id;
+-[ RECORD 1 ]-+---------------------------------------------------
+uri           | http://example.com:5432/
+uri_port      | 5432
+uri_port_text | 5432
+-[ RECORD 2 ]-+---------------------------------------------------
+uri           | http://example.com:05432/
+uri_port      | 5432
+uri_port_text | 05432
+-[ RECORD 3 ]-+---------------------------------------------------
+uri           | http://example.com:0/
+uri_port      | 0
+uri_port_text | 0
+-[ RECORD 4 ]-+---------------------------------------------------
+uri           | http://example.com:2147483647/
+uri_port      | 2147483647
+uri_port_text | 2147483647
+-[ RECORD 5 ]-+---------------------------------------------------
+uri           | http://example.com:2147483648/
+uri_port      | _null_
+uri_port_text | 2147483648
+-[ RECORD 6 ]-+---------------------------------------------------
+uri           | http://example.com:999999999999999999999999999999/
+uri_port      | _null_
+uri_port_text | 999999999999999999999999999999
+-[ RECORD 7 ]-+---------------------------------------------------
+uri           | http://example.com:
+uri_port      | _null_
+uri_port_text | 
+-[ RECORD 8 ]-+---------------------------------------------------
+uri           | http://example.com/
+uri_port      | _null_
+uri_port_text | _null_
+-[ RECORD 9 ]-+---------------------------------------------------
+uri           | /path
+uri_port      | _null_
+uri_port_text | _null_
+-[ RECORD 10 ]+---------------------------------------------------
+uri           | _null_
+uri_port      | _null_
+uri_port_text | _null_
+
+\x off
