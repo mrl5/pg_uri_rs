@@ -1,4 +1,6 @@
--- URI ordering changes in the installed Rust library.
+-- URI ordering changes in the installed Rust library to match pguri a9cf856:
+-- case-sensitive scheme, host text without IP-literal brackets, then full URI.
+-- Ports compare lexically, not numerically.
 -- Application traffic must be stopped before replacing the library. After this
 -- update, rebuild indexes before serving queries.
 

@@ -32,37 +32,14 @@ impl Ord for Uri {
     fn cmp(&self, other: &Self) -> Ordering {
         let a = &self.value;
         let b = &other.value;
-        let a_authority = a.authority();
-        let b_authority = b.authority();
-
-        cmp_ascii_case_insensitive(
-            a.scheme().map(|s| s.as_str()),
-            b.scheme().map(|s| s.as_str()),
-        )
-        .then_with(|| cmp_uri_hosts(self, other))
-        .then_with(|| {
-            a_authority
-                .and_then(|auth| auth.port().map(|p| port_sort_key(p.as_str())))
-                .cmp(&b_authority.and_then(|auth| auth.port().map(|p| port_sort_key(p.as_str()))))
-        })
-        .then_with(|| {
-            a_authority
-                .and_then(|auth| auth.userinfo().map(|u| u.as_str()))
-                .cmp(&b_authority.and_then(|auth| auth.userinfo().map(|u| u.as_str())))
-        })
-        .then_with(|| a.path().as_str().cmp(b.path().as_str()))
-        .then_with(|| {
-            a.query()
-                .map(|q| q.as_str())
-                .cmp(&b.query().map(|q| q.as_str()))
-        })
-        .then_with(|| {
-            a.fragment()
-                .map(|f| f.as_str())
-                .cmp(&b.fragment().map(|f| f.as_str()))
-        })
-        // Component equivalence must not change original-text equality or hashing.
-        .then_with(|| a.as_str().cmp(b.as_str()))
+        // Match pguri a9cf856 (the revision used by compat_pguri_test.sql):
+        // case-sensitive scheme, host text, then the complete original URI.
+        a.scheme()
+            .map(|s| s.as_str())
+            .cmp(&b.scheme().map(|s| s.as_str()))
+            .then_with(|| host_sort_key(self).cmp(&host_sort_key(other)))
+            // Preserve original-text equality and hashing.
+            .then_with(|| a.as_str().cmp(b.as_str()))
     }
 }
 
@@ -72,45 +49,14 @@ impl PartialOrd for Uri {
     }
 }
 
-fn cmp_ascii_case_insensitive(a: Option<&str>, b: Option<&str>) -> Ordering {
-    match (a, b) {
-        (None, None) => Ordering::Equal,
-        (None, Some(_)) => Ordering::Less,
-        (Some(_), None) => Ordering::Greater,
-        (Some(a), Some(b)) => a
-            .bytes()
-            .map(|byte| byte.to_ascii_lowercase())
-            .cmp(b.bytes().map(|byte| byte.to_ascii_lowercase())),
-    }
-}
-
-fn cmp_uri_hosts(a: &Uri, b: &Uri) -> Ordering {
-    let a_host = a.value.authority().map(|auth| auth.host_parsed());
-    let b_host = b.value.authority().map(|auth| auth.host_parsed());
-    let rank = |host: Option<Host<'_>>| match host {
-        None => 0,
-        Some(Host::Ipv4(_)) => 1,
-        Some(Host::Ipv6(_)) => 2,
-        Some(_) => 3,
-    };
-
-    rank(a_host).cmp(&rank(b_host)).then_with(|| {
-        match (a_host, b_host) {
-            (Some(Host::Ipv4(a)), Some(Host::Ipv4(b))) => a.octets().cmp(&b.octets()),
-            (Some(Host::Ipv6(a)), Some(Host::Ipv6(b))) => a.octets().cmp(&b.octets()),
-            // Registered names and IPvFuture hosts use case-insensitive text order.
-            _ => cmp_ascii_case_insensitive(
-                a.value.authority().map(|auth| auth.host()),
-                b.value.authority().map(|auth| auth.host()),
-            ),
-        }
+fn host_sort_key(uri: &Uri) -> Option<&str> {
+    uri.value.authority().map(|auth| {
+        let host = auth.host();
+        // uriparser's hostText excludes brackets around IPv6/IPvFuture literals.
+        host.strip_prefix('[')
+            .and_then(|host| host.strip_suffix(']'))
+            .unwrap_or(host)
     })
-}
-
-fn port_sort_key(port: &str) -> (bool, usize, &str) {
-    let digits = port.trim_start_matches('0');
-    // Distinguish an empty port from zero, without imposing an integer limit.
-    (!port.is_empty(), digits.len(), digits)
 }
 
 extension_sql!(
@@ -301,13 +247,16 @@ mod tests {
     }
 
     #[pg_test]
-    fn uri_sort_compares_components_in_order() {
+    fn uri_sort_matches_pguri_scheme_host_then_original_text() {
         for (lower, higher) in [
-            ("ftp://host/", "HTTP://host/"),
-            ("http://a.example/", "HTTP://z.example/"),
-            ("http://host/a", "http://HOST/b"),
+            ("HTTP://host/", "ftp://host/"),
+            ("HTTP://z.example/", "http://a.example/"),
+            ("http://HOST/b", "http://host/a"),
             ("http://z@a.example/", "http://a@z.example/"),
-            ("http://z@host:9000/", "http://a@host:10000/"),
+            ("http://a@host:10000/", "http://z@host:9000/"),
+            ("http://host/z", "http://user@host/a"),
+            ("http:/z", "http:///a"),
+            ("/z", "//host/a"),
             ("http://A@host/z", "http://a@host/a"),
             ("http://host/Z", "http://host/a"),
             ("http://host/a?z", "http://host/b?a"),
@@ -323,15 +272,16 @@ mod tests {
     }
 
     #[pg_test]
-    fn uri_sort_compares_ports_without_integer_overflow() {
+    fn uri_sort_compares_ports_as_original_text() {
         for (lower, higher) in [
-            ("http://host:9000/", "http://host:10000/"),
+            ("http://host:10000/", "http://host:9000/"),
             ("http://host:2147483647/", "http://host:2147483648/"),
             (
-                "http://host:999999999999999999999/",
                 "http://host:1000000000000000000000/",
+                "http://host:999999999999999999999/",
             ),
-            ("http://host:9000/a", "http://host:09000/b"),
+            ("http://host:09000/b", "http://host:9000/a"),
+            ("http://host:591/", "http://host:80/"),
             ("http://host/", "http://host:/"),
             ("http://host:/", "http://host:0/"),
         ] {
@@ -343,15 +293,16 @@ mod tests {
     }
 
     #[pg_test]
-    fn uri_sort_compares_host_kinds_and_numeric_addresses() {
-        // Missing host, IPv4, IPv6, then registered name.
+    fn uri_sort_compares_host_text_without_ip_literal_brackets() {
         for (lower, higher) in [
             ("http:/a", "http://1.2.3.4/a"),
-            ("http://255.255.255.255/", "http://[::]/"),
-            ("http://[ffff::]/", "http://0.example/"),
-            ("http://10.0.0.2/", "http://10.0.0.10/"),
-            ("http://[::2]/", "http://[::10]/"),
-            ("http://[::1]/a", "http://[0:0:0:0:0:0:0:1]/b"),
+            ("http://[1080::]/", "http://192.168.0.1/"),
+            ("http://0.example/", "http://[ffff::]/"),
+            ("http://10.0.0.10/", "http://10.0.0.2/"),
+            ("http://[::10]/", "http://[::2]/"),
+            ("http://[0:0:0:0:0:0:0:1]/b", "http://[::1]/a"),
+            ("http://[ABCD::]/", "http://[abcd::]/"),
+            ("http://[v1.a]/", "http://z/"),
         ] {
             assert!(
                 uri_for_sort(lower) < uri_for_sort(higher),
@@ -398,7 +349,7 @@ mod tests {
     }
 
     #[pg_test]
-    fn uri_sort_uses_component_order_in_sql() {
+    fn uri_sort_uses_pguri_order_in_sql() {
         let ordered = Spi::get_one::<String>(
             "SELECT string_agg(link::text, ',' ORDER BY link)
              FROM (VALUES
@@ -410,12 +361,56 @@ mod tests {
         .expect("SQL ordering should succeed");
         assert_eq!(
             ordered.as_deref(),
-            Some("ftp://host/,HTTP://host:9000/,http://host:10000/")
+            Some("HTTP://host:9000/,ftp://host/,http://host:10000/")
         );
     }
 
     #[pg_test]
-    fn uri_sort_uses_component_order_in_btree_queries() {
+    fn uri_sort_matches_pguri_compatibility_fixture() {
+        let expected = [
+            "",
+            "/",
+            "/foobar",
+            "foobar",
+            "HTTP://www.EXAMPLE.com/",
+            "eXAMPLE://a/./b/../b/%63/%7bfoo%7d",
+            "ftp://ftp.gnu.org/gnu/bison",
+            "http://[1080::8:800:200C:417A]/foo",
+            "http://admin:password@192.168.0.1",
+            "http://[FEDC:BA98:7654:3210:FEDC:BA98:7654:3210]:80/index.html",
+            "http://host:",
+            "http://www.ex%41mple.com/",
+            "http://www.postgresql.org/",
+            "http://www.postgresql.org/docs/devel/static/xfunc-sql.html#XFUNC-SQL-FUNCTION-ARGUMENTS",
+            "http://www.postgresql.org:591/",
+            "http://www.postgresql.org:80/",
+            "https://duckduckgo.com/?q=postgresql&ia=about",
+            "mailto:foo@example.com",
+            "ssh://foobar@review.openstack.org:29418/openstack/nova.git",
+            "ssh://review.openstack.org:29418/openstack/nova.git",
+            "ssh://username@review.openstack.org:29418/openstack/nova.git",
+        ];
+        let mut uris: Vec<_> = expected.iter().rev().map(|s| uri_for_sort(s)).collect();
+        uris.sort();
+        let actual: Vec<_> = uris.iter().map(|uri| uri.value.as_str()).collect();
+        assert_eq!(actual, expected);
+
+        let values = expected
+            .iter()
+            .rev()
+            .map(|s| format!("('{}'::uri)", s.replace('\'', "''")))
+            .collect::<Vec<_>>()
+            .join(",");
+        let ordered = Spi::get_one::<String>(&format!(
+            "SELECT string_agg(link::text, E'\\n' ORDER BY link)
+             FROM (VALUES {values}) AS links(link)"
+        ))
+        .expect("SQL ordering should succeed");
+        assert_eq!(ordered.as_deref(), Some(expected.join("\n").as_str()));
+    }
+
+    #[pg_test]
+    fn uri_sort_uses_pguri_order_in_btree_queries() {
         Spi::run(
             "CREATE TEMP TABLE uri_sort_index_test (link uri NOT NULL);
              INSERT INTO uri_sort_index_test VALUES
@@ -429,17 +424,17 @@ mod tests {
 
         let next = Spi::get_one::<String>(
             "SELECT link::text FROM uri_sort_index_test
-             WHERE link > 'http://host:9/'::uri ORDER BY link LIMIT 1",
+             WHERE link > 'http://host:10/'::uri ORDER BY link LIMIT 1",
         )
         .expect("indexed range query should succeed");
-        assert_eq!(next.as_deref(), Some("http://host:10/"));
+        assert_eq!(next.as_deref(), Some("http://host:10000/"));
 
         let previous = Spi::get_one::<String>(
             "SELECT link::text FROM uri_sort_index_test
-             WHERE link < 'http://host:10/'::uri ORDER BY link DESC LIMIT 1",
+             WHERE link < 'http://host:2/'::uri ORDER BY link DESC LIMIT 1",
         )
         .expect("reverse indexed range query should succeed");
-        assert_eq!(previous.as_deref(), Some("http://host:9/"));
+        assert_eq!(previous.as_deref(), Some("http://host:10000/"));
     }
 
     #[pg_test]
