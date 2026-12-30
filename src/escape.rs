@@ -1,5 +1,5 @@
 use crate::errors::error_code;
-use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+use percent_encoding::{percent_decode, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use pgrx::prelude::*;
 
 const URI_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
@@ -44,7 +44,7 @@ fn uri_unescape(
     } else {
         original
     };
-    let decoded = percent_decode_str(input).collect::<Vec<u8>>();
+    let decoded = decode_with_break_conversion(input, break_conversion);
 
     if decoded.contains(&0) {
         error_code!(
@@ -53,23 +53,46 @@ fn uri_unescape(
         );
     }
 
-    let text = String::from_utf8(decoded).unwrap_or_else(|e| {
+    String::from_utf8(decoded).unwrap_or_else(|e| {
         error_code!(
             PgSqlErrorCode::ERRCODE_CHARACTER_NOT_IN_REPERTOIRE,
             "decoded bytes aren't valid UTF-8",
             e.to_string()
         )
-    });
-
-    if !break_conversion {
-        convert_breaks_to_lf(&text)
-    } else {
-        text
-    }
+    })
 }
 
-fn convert_breaks_to_lf(input: &str) -> String {
-    input.replace("\r\n", "\n").replace('\r', "\n")
+fn decode_with_break_conversion(input: &str, to_crlf: bool) -> Vec<u8> {
+    let mut remaining = input.as_bytes();
+    let mut normalized = Vec::with_capacity(remaining.len());
+
+    // Rewrite encoded breaks before decoding so literal CR/LF stay untouched.
+    while !remaining.is_empty() {
+        let is_cr = remaining
+            .get(..3)
+            .is_some_and(|token| token.eq_ignore_ascii_case(b"%0D"));
+        let is_lf = remaining
+            .get(..3)
+            .is_some_and(|token| token.eq_ignore_ascii_case(b"%0A"));
+
+        if is_cr || is_lf {
+            normalized.extend_from_slice(if to_crlf { b"%0D%0A" } else { b"%0A" });
+            remaining = &remaining[3..];
+            // Collapse only an adjacent encoded CRLF pair, never literal LF.
+            if is_cr
+                && remaining
+                    .get(..3)
+                    .is_some_and(|token| token.eq_ignore_ascii_case(b"%0A"))
+            {
+                remaining = &remaining[3..];
+            }
+        } else {
+            normalized.push(remaining[0]);
+            remaining = &remaining[1..];
+        }
+    }
+
+    percent_decode(&normalized).collect()
 }
 
 fn normalize_line_breaks(input: &str) -> String {
@@ -142,6 +165,84 @@ mod tests {
                 "%C3%A9+%E2%98%83%25%2B"
             );
         }
+    }
+
+    #[pg_test]
+    fn uri_escape_handles_breaks_like_pguri() {
+        for (input, encoded) in [("a\rb", "a%0Db"), ("a\nb", "a%0Ab"), ("a\r\nb", "a%0D%0Ab")] {
+            for space_to_plus in [false, true] {
+                assert_eq!(uri_escape(input, space_to_plus, false), encoded);
+                assert_eq!(uri_escape(input, space_to_plus, true), "a%0D%0Ab");
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_converts_encoded_breaks_like_pguri() {
+        for (input, expected_lf, expected_crlf) in [
+            ("a%0Db", "a\nb", "a\r\nb"),
+            ("a%0Ab", "a\nb", "a\r\nb"),
+            ("a%0D%0Ab", "a\nb", "a\r\nb"),
+            ("a%0d%0ab", "a\nb", "a\r\nb"),
+            ("%0D%0D%0A", "\n\n", "\r\n\r\n"),
+            ("%0D%41%0A", "\nA\n", "\r\nA\r\n"),
+        ] {
+            for plus_to_space in [false, true] {
+                assert_eq!(
+                    uri_unescape(input, plus_to_space, false),
+                    expected_lf,
+                    "input: {input:?}, break_conversion: false"
+                );
+                assert_eq!(
+                    uri_unescape(input, plus_to_space, true),
+                    expected_crlf,
+                    "input: {input:?}, break_conversion: true"
+                );
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_preserves_literal_breaks_like_pguri() {
+        for input in ["a\rb", "a\nb", "a\r\nb"] {
+            for plus_to_space in [false, true] {
+                for break_conversion in [false, true] {
+                    assert_eq!(
+                        uri_unescape(input, plus_to_space, break_conversion),
+                        input,
+                        "literal input: {input:?}, break_conversion: {break_conversion}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_handles_mixed_breaks_like_pguri() {
+        for (input, expected_lf, expected_crlf) in [
+            ("\r%0A", "\r\n", "\r\r\n"),
+            ("%0D\n", "\n\n", "\r\n\n"),
+            ("%0D\r%0A", "\n\r\n", "\r\n\r\r\n"),
+            ("%0D%0A\r\n", "\n\r\n", "\r\n\r\n"),
+            ("%250D%250A", "%0D%0A", "%0D%0A"),
+            ("%0D%Q0%0A", "\n%Q0\n", "\r\n%Q0\r\n"),
+        ] {
+            assert_eq!(uri_unescape(input, false, false), expected_lf, "{input:?}");
+            assert_eq!(uri_unescape(input, false, true), expected_crlf, "{input:?}");
+        }
+    }
+
+    #[pg_test]
+    fn uri_unescape_uses_pguri_break_modes_in_sql() {
+        let default = Spi::get_one::<String>("SELECT uri_unescape('%0D%0A')")
+            .expect("default decoding should succeed");
+        assert_eq!(default.as_deref(), Some("\n"));
+
+        let crlf = Spi::get_one::<String>(
+            "SELECT uri_unescape(E'a\\rb%0D%0Ac', break_conversion => true)",
+        )
+        .expect("explicit break conversion should succeed");
+        assert_eq!(crlf.as_deref(), Some("a\rb\r\nc"));
     }
 
     #[pg_test]
