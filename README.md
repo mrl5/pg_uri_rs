@@ -86,8 +86,29 @@ A number of functions are provided to extract parts of a URI:
 
 - `uri_port(uri) returns integer`
 
-    Extracts the port of a URI as an integer, for example `5432`.  If
-    no port is specified, the return value is null.
+    Extracts the port of a URI as an integer, for example `5432`. Returns null
+    if the port is absent, empty, or exceeds the PostgreSQL `integer` maximum
+    (`2147483647`). Use `uri_port_text` to retrieve port text without integer
+    conversion.
+
+- `uri_port_text(uri) returns text`
+
+    Extracts the original port text without integer conversion, preserving
+    leading zeros. Returns null if no port is specified, or an empty string
+    for an explicit empty port (`http://host:`).
+
+    **Use `uri_port_text` instead of `uri_port` when port text can exceed the
+    `integer` range: `uri_port` returns null on overflow, while `uri_port_text`
+    preserves the value.**
+
+    ```sql
+    SELECT uri_port('http://host:2147483648/'::uri);
+    -- NULL (integer overflow)
+    SELECT uri_port_text('http://host:2147483648/'::uri);
+    -- 2147483648
+    SELECT uri_port_text('http://host:05432/'::uri);
+    -- 05432
+    ```
 
 - `uri_path(uri) returns text`
 
@@ -362,6 +383,7 @@ The table explains why each can run in a parallel worker.
 | `uri_host` | SAFE | Extracts the input host without DNS lookups or network access. |
 | `uri_host_inet` | SAFE | Recognizes a literal IP address locally and converts it to PostgreSQL `inet`. |
 | `uri_port` | SAFE | Parses an input substring as an integer; overflow returns NULL without accessing external state. |
+| `uri_port_text` | SAFE | Copies the optional port substring into a local string without integer conversion or external state. |
 | `uri_path` | SAFE | Copies the input path into a local string. |
 | `uri_path_array` | SAFE | Splits the input path using local allocations and no shared state. |
 | `uri_query` | SAFE | Copies the optional query substring. |

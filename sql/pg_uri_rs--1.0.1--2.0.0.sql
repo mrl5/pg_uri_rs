@@ -1,3 +1,8 @@
+CREATE FUNCTION "uri_port_text"("uri" uri) RETURNS text
+IMMUTABLE STRICT PARALLEL SAFE
+LANGUAGE c
+AS 'MODULE_PATHNAME', 'uri_port_text_wrapper';
+
 -- URI ordering has changed, old B-tree indexes created for uri type, between
 -- v0.1.0 and v1.0.1 versions are incompatible and MUST be rebuild.
 DO $$

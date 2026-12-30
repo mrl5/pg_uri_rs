@@ -153,6 +153,14 @@ fn uri_port(uri: Uri) -> Option<i32> {
     })
 }
 
+/// Returns the optional port as original text, without integer conversion.
+#[pg_extern(parallel_safe, immutable)]
+fn uri_port_text(uri: Uri) -> Option<String> {
+    uri.value
+        .authority()
+        .and_then(|authority| authority.port().map(|port| port.as_str().to_string()))
+}
+
 /// Returns the path component.
 #[pg_extern(parallel_safe, immutable)]
 fn uri_path(uri: Uri) -> String {
@@ -651,6 +659,23 @@ mod tests {
         let v = Spi::get_one::<i32>("SELECT uri_port('http://example.com:2147483648'::uri)")
             .expect("query should return a value");
         assert_eq!(v, None, "ports overflowing 32 bit integers return null");
+    }
+
+    #[pg_test]
+    fn uri_port_text_passes() {
+        for (input, expected) in [
+            ("'http://example.com:5432/'::uri", Some("5432")),
+            ("'http://example.com:05432/'::uri", Some("05432")),
+            ("'http://example.com:2147483648/'::uri", Some("2147483648")),
+            ("'http://example.com:'::uri", Some("")),
+            ("'http://example.com/'::uri", None),
+            ("'/path'::uri", None),
+            ("NULL::uri", None),
+        ] {
+            let value = Spi::get_one::<String>(&format!("SELECT uri_port_text({input})"))
+                .expect("port text extraction should succeed");
+            assert_eq!(value.as_deref(), expected, "port text of {input}");
+        }
     }
 
     #[pg_test]
