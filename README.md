@@ -1,6 +1,6 @@
 # pg_uri_rs
 
-[![GitHub]][🐙] [![PGXN]][⚙️] [![CNPG]][🐳]
+[![GitHub]][🐙] [![PGXN]][⚙️] [![CNPG]][🐳] [![PostgreSQL]][🐘]
 
 This PostgreSQL extension provides the `uri` data type, compliant with [RFC
 3986](https://datatracker.ietf.org/doc/html/rfc3986). Advantages over using
@@ -420,9 +420,11 @@ Because of requirements specified in
 > the following apply: (...)
 
 
-  [GitHub]:    https://img.shields.io/github/v/release/mrl5/pg_uri_rs?label=%F0%9F%90%99%20GitHub&color=44cc11
-  [🐙]:        https://github.com/mrl5/pg_uri_rs/releases "Latest release on GitHub"
-  [PGXN]:      https://badge.fury.io/pg/pg_uri_rs.svg
-  [⚙️]:         https://pgxn.org/dist/pg_uri_rs "Latest version on PGXN"
-  [CNPG]:      https://img.shields.io/github/v/release/mrl5/pg_uri_rs?label=%F0%9F%90%B3%20CNPG&color=44cc11
-  [🐳]:        https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs "Latest CNPG Image Volume Extension release"
+  [GitHub]:     https://img.shields.io/github/v/release/mrl5/pg_uri_rs?label=%F0%9F%90%99%20GitHub&color=44cc11
+  [🐙]:         https://github.com/mrl5/pg_uri_rs/releases "Latest release on GitHub"
+  [PGXN]:       https://badge.fury.io/pg/pg_uri_rs.svg
+  [⚙️]:          https://pgxn.org/dist/pg_uri_rs "Latest version on PGXN"
+  [CNPG]:       https://img.shields.io/github/v/release/mrl5/pg_uri_rs?label=%F0%9F%90%B3%20CNPG&color=44cc11
+  [🐳]:         https://github.com/mrl5/pg_uri_rs/pkgs/container/pg_uri_rs "Latest CNPG Image Volume Extension release"
+  [PostgreSQL]: https://img.shields.io/badge/%F0%9F%90%98%20postgresql-18+-blue.svg
+  [🐘]:         https://github.com/mrl5/pg_uri_rs#supported-postgresql-versions "Supported PostgreSQL versions"
